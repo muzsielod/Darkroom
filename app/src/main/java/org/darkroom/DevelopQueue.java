@@ -17,14 +17,17 @@ public class DevelopQueue extends Thread {
     }
 
     private final List<File> files;
+    private final File scratchDir;
     private final FilmStock stock;
     private final DevelopSettings settings;
     private final Listener listener;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled;
 
-    public DevelopQueue(List<File> files, FilmStock stock, DevelopSettings settings, Listener l) {
-        this.files = files; this.stock = stock; this.settings = settings; this.listener = l;
+    public DevelopQueue(List<File> files, File scratchDir, FilmStock stock,
+            DevelopSettings settings, Listener l) {
+        this.files = files; this.scratchDir = scratchDir;
+        this.stock = stock; this.settings = settings; this.listener = l;
     }
 
     public void cancel() { cancelled = true; }
@@ -36,7 +39,8 @@ public class DevelopQueue extends Thread {
                 final int idx = i;
                 final File f = files.get(i);
                 try {
-                    Pipeline.process(f, Pipeline.outputFor(f), stock, settings, new Pipeline.Progress() {
+                    Pipeline.process(f, Pipeline.outputFor(f), scratchDir, stock, settings,
+                        new Pipeline.Progress() {
                         public void onStage(final String stage, final int pct) {
                             ui.post(new Runnable() { public void run() {
                                 listener.onProgress(idx, n, f.getName(), stage, pct); } });
