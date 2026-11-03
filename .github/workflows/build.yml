@@ -11,6 +11,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - name: Unpack project
         run: unzip -q Darkroom.zip
+      - name: Normalize source timestamps
+        run: find Darkroom -type f -exec touch {} +
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
