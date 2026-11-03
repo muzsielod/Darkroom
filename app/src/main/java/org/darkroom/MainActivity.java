@@ -40,6 +40,9 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
+    private static final int[] SETTING_CONTROLS = {
+        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.jpeg, R.id.start
+    };
 
     private int screen = HOME;
     private File root, dir;
@@ -106,37 +109,97 @@ public class MainActivity extends Activity {
         screen = SETTINGS;
         setContentView(R.layout.screen_settings);
         ((TextView) findViewById(R.id.title)).setText(stock.name + " - optional settings");
-        bind(R.id.s0, R.id.l0, "Colour denoise", settings.denoise, 0);
-        bind(R.id.s1, R.id.l1, "Grain", settings.grain, 1);
-        bind(R.id.s2, R.id.l2, "Halation", settings.halation, 2);
-        bind(R.id.s3, R.id.l3, "Strength", settings.strength, 3);
+        bind(R.id.s0, R.id.l0, "Highlight Tone (H-Tone, 50 neutral)", settings.highlightTone, 0);
+        bind(R.id.s1, R.id.l1, "Shadow Tone (S-Tone, 50 neutral)", settings.shadowTone, 1);
+        bind(R.id.s2, R.id.l2, "Grain Effect (0 off)", settings.grain, 2);
+        bind(R.id.s3, R.id.l3,
+            "Sharpness & Noise Reduction (50 neutral; below = denoise, above = sharpen)",
+            settings.detail, 3);
+        bind(R.id.s4, R.id.l4, "Halation (0 off)", settings.halation, 4);
         CheckBox cb = (CheckBox) findViewById(R.id.jpeg);
         cb.setChecked(Prefs.jpeg(this));
         cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setJpeg(MainActivity.this, v); }
         });
+        findViewById(R.id.settings_instructions).setFocusable(false);
         ((Button) findViewById(R.id.start)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { startWatching(); }
+        });
+        findViewById(R.id.s0).post(new Runnable() {
+            public void run() { findViewById(R.id.s0).requestFocus(); }
         });
     }
 
     private void bind(int seekId, int labelId, final String name, int value, final int which) {
         final TextView label = (TextView) findViewById(labelId);
-        SeekBar bar = (SeekBar) findViewById(seekId);
+        final SeekBar bar = (SeekBar) findViewById(seekId);
+        bar.setFocusable(true);
+        bar.setFocusableInTouchMode(true);
         label.setText(name + ": " + value);
         bar.setProgress(value);
         bar.setKeyProgressIncrement(5);
+        bar.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean focused) {
+                label.setTextColor(focused ? 0xFFFFB52E : 0xFFFFFFFF);
+            }
+        });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int v, boolean user) {
                 label.setText(name + ": " + v);
-                if (which == 0) settings.denoise = v;
-                else if (which == 1) settings.grain = v;
-                else if (which == 2) settings.halation = v;
-                else settings.strength = v;
+                if (which == 0) settings.highlightTone = v;
+                else if (which == 1) settings.shadowTone = v;
+                else if (which == 2) settings.grain = v;
+                else if (which == 3) settings.detail = v;
+                else settings.halation = v;
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
         });
+    }
+
+    private void moveSettingFocus(int direction) {
+        int current = 0;
+        for (int i = 0; i < SETTING_CONTROLS.length; i++) {
+            if (findViewById(SETTING_CONTROLS[i]).hasFocus()) { current = i; break; }
+        }
+        int next = (current + direction + SETTING_CONTROLS.length) % SETTING_CONTROLS.length;
+        findViewById(SETTING_CONTROLS[next]).requestFocus();
+    }
+
+    private boolean handleSettingDialKey(int keyCode) {
+        View focused = getCurrentFocus();
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            moveSettingFocus(keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (focused instanceof SeekBar) {
+                SeekBar bar = (SeekBar) focused;
+                int step = Math.max(1, bar.getKeyProgressIncrement());
+                bar.setProgress(bar.getProgress()
+                    + (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? step : -step));
+                return true;
+            }
+            return false;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (focused instanceof CheckBox) {
+                CheckBox checkBox = (CheckBox) focused;
+                checkBox.setChecked(!checkBox.isChecked());
+                return true;
+            }
+            if (focused instanceof Button) {
+                focused.performClick();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (screen == SETTINGS && event.getAction() == KeyEvent.ACTION_DOWN
+                && handleSettingDialKey(event.getKeyCode())) return true;
+        return super.dispatchKeyEvent(event);
     }
 
     private void startWatching() {
@@ -235,7 +298,8 @@ public class MainActivity extends Activity {
         final TextView overall = (TextView) findViewById(R.id.overall);
         final ProgressBar bar = (ProgressBar) findViewById(R.id.bar);
         final Button cancel = (Button) findViewById(R.id.cancel);
-        queue = new DevelopQueue(new ArrayList<File>(selected), stock, settings, new DevelopQueue.Listener() {
+        queue = new DevelopQueue(new ArrayList<File>(selected), getCacheDir(),
+            stock, settings, new DevelopQueue.Listener() {
             public void onProgress(int i, int n, String name, String st, int pct) {
                 file.setText(name);
                 stage.setText(st);

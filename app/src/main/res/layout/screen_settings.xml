@@ -1,17 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="6dp">
-    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="20sp"/>
-    <TextView android:id="@+id/l0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
-    <SeekBar android:id="@+id/s0" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
-    <TextView android:id="@+id/l1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
-    <SeekBar android:id="@+id/s1" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
-    <TextView android:id="@+id/l2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
-    <SeekBar android:id="@+id/s2" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
-    <TextView android:id="@+id/l3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
-    <SeekBar android:id="@+id/s3" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
-    <CheckBox android:id="@+id/jpeg" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Also develop new JPEGs (for testing)"/>
-    <Button android:id="@+id/start" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Start watching  (MENU = start + minimize)"/>
-</LinearLayout>
+    android:id="@+id/settings_scroll"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:focusable="false" android:focusableInTouchMode="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="8dp" android:descendantFocusability="afterDescendants">
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="20sp" android:paddingBottom="4dp"/>
+        <TextView android:id="@+id/settings_instructions" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="13sp"
+            android:text="UP/DOWN select | LEFT/RIGHT adjust | CENTER toggle or start"
+            android:paddingBottom="4dp"/>
+        <TextView android:id="@+id/l0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
+        <SeekBar android:id="@+id/s0" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="100" android:focusable="true" android:focusableInTouchMode="true"/>
+        <TextView android:id="@+id/l1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
+        <SeekBar android:id="@+id/s1" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="100" android:focusable="true" android:focusableInTouchMode="true"/>
+        <TextView android:id="@+id/l2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
+        <SeekBar android:id="@+id/s2" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="100" android:focusable="true" android:focusableInTouchMode="true"/>
+        <TextView android:id="@+id/l3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
+        <SeekBar android:id="@+id/s3" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="100" android:focusable="true" android:focusableInTouchMode="true"/>
+        <TextView android:id="@+id/l4" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
+        <SeekBar android:id="@+id/s4" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="100" android:focusable="true" android:focusableInTouchMode="true"/>
+        <CheckBox android:id="@+id/jpeg" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:focusable="true"
+            android:text="Also develop new JPEGs (for testing)"/>
+        <Button android:id="@+id/start" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:focusable="true"
+            android:text="Start watching"/>
+    </LinearLayout>
 </ScrollView>

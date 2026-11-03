@@ -31,18 +31,20 @@ public class Pipeline {
         return new File(in.getParentFile(), PREFIX + (d > 0 ? n.substring(0, d) : n) + ".jpg");
     }
 
-    public static void process(File in, File out, FilmStock stock, DevelopSettings s, Progress p)
+    public static void process(File in, File out, File scratchDir, FilmStock stock,
+            DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
         p.onStage("Reading RAW", 2);
         boolean raw = in.getName().toLowerCase().endsWith(".arw");
         File src = in, tmpSrc = null;
-        if (raw) {
-            long[] r = findJpeg(in);
-            tmpSrc = new File(out.getParentFile(), out.getName() + ".src");
-            copyRange(in, r[0], r[1], tmpSrc);
-            src = tmpSrc;
-        }
         try {
+            long[] jpegRange = null;
+            if (raw) {
+                jpegRange = findJpeg(in);
+                tmpSrc = File.createTempFile("darkroom-preview-", ".jpg", scratchDir);
+                copyRange(in, jpegRange[0], jpegRange[1], tmpSrc);
+                src = tmpSrc;
+            }
             if (raw && RawDecoder.isAvailable()) {
                 develop(in, src, out, stock, s, p, out.getName().hashCode());
             } else {
@@ -195,20 +197,35 @@ public class Pipeline {
 
     private static void copyRange(File in, long start, long len, File out) throws IOException {
         File tmp = new File(out.getParentFile(), out.getName() + ".tmp");
-        RandomAccessFile raf = new RandomAccessFile(in, "r");
-        FileOutputStream fo = new FileOutputStream(tmp);
+        boolean copied = false;
         try {
-            raf.seek(start);
-            byte[] buf = new byte[1 << 16];
-            long left = len;
-            while (left > 0) {
-                int r = raf.read(buf, 0, (int) Math.min(buf.length, left));
-                if (r < 0) break;
-                fo.write(buf, 0, r);
-                left -= r;
+            RandomAccessFile raf = new RandomAccessFile(in, "r");
+            try {
+                FileOutputStream fo = new FileOutputStream(tmp);
+                try {
+                    raf.seek(start);
+                    byte[] buf = new byte[1 << 16];
+                    long left = len;
+                    while (left > 0) {
+                        int r = raf.read(buf, 0, (int) Math.min(buf.length, left));
+                        if (r < 0) throw new IOException("RAW file ended while copying its embedded JPEG");
+                        fo.write(buf, 0, r);
+                        left -= r;
+                    }
+                } finally {
+                    fo.close();
+                }
+            } finally {
+                raf.close();
             }
-        } finally { raf.close(); fo.close(); }
-        if (out.exists()) out.delete();
-        if (!tmp.renameTo(out)) throw new IOException("Could not write " + out.getName());
+            copied = true;
+        } finally {
+            if (!copied) tmp.delete();
+        }
+        if (out.exists() && !out.delete()) throw new IOException("Could not replace " + out.getName());
+        if (!tmp.renameTo(out)) {
+            tmp.delete();
+            throw new IOException("Could not write " + out.getName());
+        }
     }
 }

@@ -20,15 +20,19 @@ public class Prefs {
     public static DevelopSettings settings(Context c) {
         SharedPreferences p = sp(c);
         DevelopSettings s = new DevelopSettings();
-        s.denoise = p.getInt("denoise", s.denoise);
+        s.highlightTone = p.getInt("highlightTone", s.highlightTone);
+        s.shadowTone = p.getInt("shadowTone", s.shadowTone);
         s.grain = p.getInt("grain", s.grain);
+        s.detail = p.contains("detail") ? p.getInt("detail", s.detail)
+            : Math.max(0, 50 - p.getInt("denoise", 0) / 2);
         s.halation = p.getInt("halation", s.halation);
-        s.strength = p.getInt("strength", s.strength);
+        if (p.getInt("settingsVersion", 0) < 1 && s.halation == 25) s.halation = 0;
         return s;
     }
     public static void save(Context c, DevelopSettings s) {
-        sp(c).edit().putInt("denoise", s.denoise).putInt("grain", s.grain)
-            .putInt("halation", s.halation).putInt("strength", s.strength).commit();
+        sp(c).edit().putInt("highlightTone", s.highlightTone).putInt("shadowTone", s.shadowTone)
+            .putInt("grain", s.grain).putInt("detail", s.detail).putInt("halation", s.halation)
+            .putInt("settingsVersion", 1).remove("denoise").remove("strength").commit();
     }
 
     public static boolean jpeg(Context c) { return sp(c).getBoolean("jpeg", false); }

@@ -107,7 +107,8 @@ public class WatchService extends Service {
                 status = "Developing " + f.getName();
                 percent = 0;
                 try {
-                    Pipeline.process(f, Pipeline.outputFor(f), Prefs.stock(this), Prefs.settings(this),
+                    Pipeline.process(f, Pipeline.outputFor(f), getCacheDir(),
+                        Prefs.stock(this), Prefs.settings(this),
                         new Pipeline.Progress() {
                             public void onStage(String stage, int pct) {
                                 status = "Developing " + f.getName() + " - " + stage;

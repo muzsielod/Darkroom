@@ -23,6 +23,12 @@ name on a label strip below. Every film in `FilmStock.defaults()` is one slide, 
 | Up | Swipe up | Pick existing files and develop them |
 | MENU | | Load film, start watching and minimize |
 
+In Options, use the camera dial's up/down controls to select a setting and left/right to adjust it;
+press centre on the JPEG checkbox to toggle it or on Start to begin watching. H-Tone and S-Tone are
+neutral at 50, moving lower to darken and higher to brighten their tonal range; the detail control is
+balanced at 50, with chroma denoise below 50 and sharpening above 50. Grain uses each stock's grain
+profile. Halation is off by default.
+
 While watching, shoot RAW. New files in DCIM (and its sub-folders) are developed one at a time into
 `dark_NAME.jpg` next to the original. Files already on the card at start are ignored.
 If a camera key does nothing, its code appears at the bottom of the home screen ("unmapped key: N").
