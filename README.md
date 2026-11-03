@@ -38,7 +38,8 @@ The Android SDK must include platform 33. The build uses Android Gradle Plugin 7
 and CMake 3.22.1; Gradle installs the SDK build tools it needs. CMake downloads LibRaw 0.21.4 at a pinned
 source revision, so the first build needs network access. The native decoder is built for 32-bit ARM, and
 LibRaw's LGPL/CDDL license texts are included in app assets. GitHub Actions builds this same project root
-with the same JDK, Gradle, NDK, and CMake versions.
+with the same JDK, Gradle, NDK, and CMake versions. For Android versions before API 24, LibRaw uses the
+legacy 32-bit file-seek functions, so input files must be smaller than 2 GiB.
 
 ## Install on camera
 Sony-PMCA-RE (github.com/ma1co/Sony-PMCA-RE), needs a computer. Check your model is supported.
