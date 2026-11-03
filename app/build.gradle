@@ -1,0 +1,24 @@
+apply plugin: 'com.android.application'
+android {
+    namespace 'org.darkroom'
+    compileSdkVersion 33
+    defaultConfig {
+        applicationId "org.darkroom"
+        minSdkVersion 10      // Sony camera Android (2.3-4.x)
+        targetSdkVersion 28   // installs on modern phones; legacy storage access kept
+        versionCode 1
+        versionName "0.2-phase2"
+        ndk { abiFilters 'armeabi-v7a' }
+        externalNativeBuild {
+            cmake { arguments "-DANDROID_PLATFORM=android-16" }
+        }
+    }
+    ndkVersion "25.2.9519653"
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+    }
+}

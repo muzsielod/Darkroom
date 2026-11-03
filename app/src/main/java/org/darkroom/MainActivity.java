@@ -1,0 +1,295 @@
+/* Darkroom - on-camera film "develop" app for old Sony Android cameras.
+ * Copyright (C) 2026 Darkroom contributors
+ * Licensed under the GNU General Public License v3 or later. See LICENSE. */
+package org.darkroom;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.animation.Animation;
+import android.view.animation.TranslateAnimation;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.widget.ListView;
+import android.widget.ProgressBar;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Flow: swipe / wheel to a film -> OK loads it and starts watching -> minimize (MENU) -> shoot RAW.
+ * Down = options, up = pick existing files.
+ * The WatchService develops each new RAW into dark_NAME.jpg. A manual mode is also available.
+ * Navigation is focus-based (D-pad / dial / buttons); touch works too.
+ */
+public class MainActivity extends Activity {
+    private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
+
+    private int screen = HOME;
+    private File root, dir;
+    private final List<File> selected = new ArrayList<File>();
+    private final List<FilmStock> stocks = FilmStock.defaults();
+    private FilmStock stock;
+    private DevelopSettings settings;
+    private DevelopQueue queue;
+    private final Handler ui = new Handler();
+    private final Runnable refresh = new Runnable() {
+        public void run() { updateWatch(); ui.postDelayed(this, 1000); }
+    };
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        root = Environment.getExternalStorageDirectory();
+        dir = root;
+        stock = Prefs.stock(this);
+        settings = Prefs.settings(this);
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {
+                Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE }, 1);
+        } else begin();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) { begin(); }
+
+    private void begin() { if (WatchService.running) showWatch(); else showHome(); }
+
+    // ---------- Home: film carousel ----------
+    private int indexOfStock() {
+        for (int i = 0; i < stocks.size(); i++) if (stocks.get(i).id.equals(stock.id)) return i;
+        return 0;
+    }
+
+    private void showHome() {
+        screen = HOME;
+        CameraBackView v = new CameraBackView(this);
+        v.setStocks(stocks, indexOfStock());
+        v.setListener(new CameraBackView.Listener() {
+            public void onIndexChanged(int i) {
+                stock = stocks.get(i);
+                Prefs.setStock(MainActivity.this, stock.id);
+            }
+            public void onSelect(int i) { startWatching(); }
+            public void onOptions(int i) { showSettings(); slideIn(-1f); }
+            public void onFiles(int i) { showBrowse(0); slideIn(1f); }
+        });
+        setContentView(v);
+        v.requestFocus();
+    }
+
+    /** Slides the new screen in from the top (-1) or bottom (1). */
+    private void slideIn(float fromY) {
+        TranslateAnimation a = new TranslateAnimation(Animation.RELATIVE_TO_PARENT, 0, Animation.RELATIVE_TO_PARENT, 0,
+            Animation.RELATIVE_TO_PARENT, fromY, Animation.RELATIVE_TO_PARENT, 0);
+        a.setDuration(220);
+        findViewById(android.R.id.content).startAnimation(a);
+    }
+
+    // ---------- Optional settings ----------
+    private void showSettings() {
+        screen = SETTINGS;
+        setContentView(R.layout.screen_settings);
+        ((TextView) findViewById(R.id.title)).setText(stock.name + " - optional settings");
+        bind(R.id.s0, R.id.l0, "Colour denoise", settings.denoise, 0);
+        bind(R.id.s1, R.id.l1, "Grain", settings.grain, 1);
+        bind(R.id.s2, R.id.l2, "Halation", settings.halation, 2);
+        bind(R.id.s3, R.id.l3, "Strength", settings.strength, 3);
+        CheckBox cb = (CheckBox) findViewById(R.id.jpeg);
+        cb.setChecked(Prefs.jpeg(this));
+        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setJpeg(MainActivity.this, v); }
+        });
+        ((Button) findViewById(R.id.start)).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { startWatching(); }
+        });
+    }
+
+    private void bind(int seekId, int labelId, final String name, int value, final int which) {
+        final TextView label = (TextView) findViewById(labelId);
+        SeekBar bar = (SeekBar) findViewById(seekId);
+        label.setText(name + ": " + value);
+        bar.setProgress(value);
+        bar.setKeyProgressIncrement(5);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int v, boolean user) {
+                label.setText(name + ": " + v);
+                if (which == 0) settings.denoise = v;
+                else if (which == 1) settings.grain = v;
+                else if (which == 2) settings.halation = v;
+                else settings.strength = v;
+            }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
+        });
+    }
+
+    private void startWatching() {
+        Prefs.save(this, settings);
+        Intent i = new Intent(this, WatchService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        showWatch();
+    }
+
+    // ---------- Watching ----------
+    private void showWatch() {
+        screen = WATCH;
+        setContentView(R.layout.screen_watch);
+        ((Button) findViewById(R.id.minimize)).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { moveTaskToBack(true); }
+        });
+        ((Button) findViewById(R.id.stop)).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                stopService(new Intent(MainActivity.this, WatchService.class));
+                showHome();
+            }
+        });
+        ui.removeCallbacks(refresh);
+        ui.post(refresh);
+    }
+
+    private void updateWatch() {
+        if (screen != WATCH) return;
+        ((TextView) findViewById(R.id.stock)).setText("Stock: " + Prefs.stock(this).name);
+        ((TextView) findViewById(R.id.status)).setText(WatchService.status);
+        ((ProgressBar) findViewById(R.id.bar)).setProgress(WatchService.percent);
+        ((TextView) findViewById(R.id.summary)).setText("Developed: " + WatchService.done
+            + (WatchService.last.length() > 0 ? "\nLast: " + WatchService.last : "")
+            + "\n" + WatchService.info);
+    }
+
+    // ---------- Manual: browse + progress ----------
+    private static boolean isPhoto(File f) {
+        String n = f.getName().toLowerCase();
+        return !n.startsWith(Pipeline.PREFIX) && (n.endsWith(".arw") || n.endsWith(".jpg") || n.endsWith(".jpeg"));
+    }
+
+    private List<File> listEntries() {
+        List<File> out = new ArrayList<File>();
+        File[] all = dir.listFiles();
+        if (all == null) all = new File[0];
+        Arrays.sort(all, new Comparator<File>() {
+            public int compare(File a, File c) {
+                if (a.isDirectory() != c.isDirectory()) return a.isDirectory() ? -1 : 1;
+                return a.getName().compareToIgnoreCase(c.getName());
+            }
+        });
+        for (File f : all) if (f.isDirectory() || isPhoto(f)) out.add(f);
+        return out;
+    }
+
+    private void showBrowse(int position) {
+        screen = BROWSE;
+        setContentView(R.layout.screen_browse);
+        ((TextView) findViewById(R.id.path)).setText(dir.getAbsolutePath() + "   (" + selected.size() + " selected)");
+        final List<File> entries = listEntries();
+        final boolean hasUp = !dir.equals(root);
+        List<String> labels = new ArrayList<String>();
+        if (hasUp) labels.add("[ .. ]");
+        for (File f : entries) {
+            if (f.isDirectory()) labels.add("[DIR] " + f.getName());
+            else labels.add((selected.contains(f) ? "[x] " : "[ ] ") + f.getName());
+        }
+        ListView list = (ListView) findViewById(R.id.list);
+        list.setAdapter(new ArrayAdapter<String>(this, R.layout.row, labels));
+        list.setSelection(position);
+        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                if (hasUp && pos == 0) { dir = dir.getParentFile(); showBrowse(0); return; }
+                File f = entries.get(hasUp ? pos - 1 : pos);
+                if (f.isDirectory()) { dir = f; showBrowse(0); }
+                else {
+                    if (selected.contains(f)) selected.remove(f); else selected.add(f);
+                    showBrowse(pos);
+                }
+            }
+        });
+        ((Button) findViewById(R.id.next)).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
+                else showProgress();
+            }
+        });
+    }
+
+    private void showProgress() {
+        screen = PROGRESS;
+        setContentView(R.layout.screen_progress);
+        final TextView file = (TextView) findViewById(R.id.file);
+        final TextView stage = (TextView) findViewById(R.id.stage);
+        final TextView overall = (TextView) findViewById(R.id.overall);
+        final ProgressBar bar = (ProgressBar) findViewById(R.id.bar);
+        final Button cancel = (Button) findViewById(R.id.cancel);
+        queue = new DevelopQueue(new ArrayList<File>(selected), stock, settings, new DevelopQueue.Listener() {
+            public void onProgress(int i, int n, String name, String st, int pct) {
+                file.setText(name);
+                stage.setText(st);
+                bar.setProgress(pct);
+                overall.setText("Photo " + (i + 1) + " of " + n);
+            }
+            public void onFinished(boolean cancelled) {
+                stage.setText(cancelled ? "Cancelled" : "Done - dark_ files saved next to the originals");
+                cancel.setText("Back to start");
+                queue = null;
+            }
+        });
+        cancel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (queue != null) queue.cancel();
+                else { selected.clear(); showHome(); }
+            }
+        });
+        queue.start();
+    }
+
+    // ---------- Keys ----------
+    @Override public boolean onKeyDown(int keyCode, KeyEvent e) {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            if (screen == HOME) { startWatching(); moveTaskToBack(true); return true; }
+            if (screen == SETTINGS) { startWatching(); moveTaskToBack(true); return true; }
+            if (screen == WATCH) { moveTaskToBack(true); return true; }
+        }
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (screen == WATCH) moveTaskToBack(true); // service keeps running
+            else if (screen == SETTINGS) showHome();
+            else if (screen == BROWSE) {
+                if (!dir.equals(root)) { dir = dir.getParentFile(); showBrowse(0); } else showHome();
+            }
+            else if (screen == PROGRESS) { if (queue != null) queue.cancel(); else showHome(); }
+            else return super.onKeyDown(keyCode, e);
+            return true;
+        }
+        return super.onKeyDown(keyCode, e);
+    }
+
+    @Override protected void onPause() {
+        ui.removeCallbacks(refresh);
+        Prefs.save(this, settings);
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (screen == WATCH) ui.post(refresh);
+    }
+
+    @Override protected void onDestroy() {
+        if (queue != null) queue.cancel(); // manual job only; the watch service keeps running
+        super.onDestroy();
+    }
+}

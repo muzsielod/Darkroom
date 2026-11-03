@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(darkroom_raw)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+FetchContent_Declare(
+    libraw
+    URL https://github.com/LibRaw/LibRaw/archive/9646d776c7c61976080a8f2be67928df0750493e.tar.gz
+    URL_HASH SHA256=5e1d810e0005be42f99361b6a08bafdc7fa0c89f60772d97a7bac0a1700143b8
+)
+FetchContent_GetProperties(libraw)
+if(NOT libraw_POPULATED)
+    FetchContent_Populate(libraw)
+endif()
+
+file(GLOB_RECURSE LIBRAW_SOURCES "${libraw_SOURCE_DIR}/src/*.cpp")
+add_library(libraw STATIC ${LIBRAW_SOURCES})
+set_target_properties(libraw PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(libraw PUBLIC "${libraw_SOURCE_DIR}")
+target_compile_definitions(libraw PUBLIC LIBRAW_NOTHREADS LIBRAW_NO_IOSTREAMS_DATASTREAM USE_ZLIB)
+target_compile_options(libraw PRIVATE -w)
+
+find_library(ZLIB_LIBRARY z REQUIRED)
+target_link_libraries(libraw PUBLIC ${ZLIB_LIBRARY})
+
+add_library(darkroom_raw SHARED raw_decoder.cpp)
+target_compile_features(darkroom_raw PRIVATE cxx_std_11)
+target_link_libraries(darkroom_raw PRIVATE libraw)
