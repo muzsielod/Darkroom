@@ -6,7 +6,8 @@ package org.darkroom;
 /**
  * The pixel maths of the film look. Pure Java (no Android classes) and strip-based, so it
  * works on a few rows at a time. Per pixel: colour-noise removal (chroma only, luminance and
- * detail untouched) -> tone curve + colour -> strength blend -> halation glow -> grain.
+ * detail untouched) -> stock colour -> detail/sharpness -> highlight/shadow tone ->
+ * halation glow -> grain.
  *
  * Colour denoise: chroma is averaged to half resolution, then filtered with a two-pass joint
  * bilateral filter guided by luminance and chroma difference (so real edges are kept), and put
@@ -16,7 +17,8 @@ package org.darkroom;
 public class FilmLook {
     private final int[] lutR = new int[256], lutG = new int[256], lutB = new int[256];
     private final boolean bw;
-    private final int sat, str, grainAmt, gsize, seed, imgW, imgH, glowAmt, rh;
+    private final int sat, grainAmt, gsize, seed, imgW, imgH, glowAmt, rh;
+    private final int highlightTone, shadowTone, sharpAmt;
     private final int[] spat, wl, wc;
     private short[] lumH, cbH, crH, cbT, crT, cbF, crF;
     private final int[] xa, xb, xw;
@@ -28,9 +30,11 @@ public class FilmLook {
         this.bw = st.bw;
         this.imgW = imgW; this.imgH = imgH; this.seed = seed;
         this.sat = (int) (st.sat * 256);
-        this.rh = s.denoise > 0 ? 1 + s.denoise * 3 / 100 : 0; // half-resolution radius (1..4)
+        int denoise = Math.max(0, 50 - s.detail) * 2;
+        this.sharpAmt = Math.max(0, s.detail - 50) * 2;
+        this.rh = denoise > 0 ? 1 + denoise * 3 / 100 : 0; // half-resolution radius (1..4)
         this.spat = new int[5]; this.wl = new int[256]; this.wc = new int[511];
-        double sigS = 0.5 + 0.6 * rh, sigL = 14 + s.denoise * 0.2, sigC = 8 + s.denoise * 0.3;
+        double sigS = 0.5 + 0.6 * rh, sigL = 14 + denoise * 0.2, sigC = 8 + denoise * 0.3;
         for (int k = 0; k < 5; k++) spat[k] = (int) (256 * Math.exp(-k * k / (2 * sigS * sigS)));
         for (int d = 0; d < 256; d++) wl[d] = (int) (256 * Math.exp(-d * d / (2 * sigL * sigL)));
         for (int d = 0; d < 511; d++) wc[d] = (int) (256 * Math.exp(-d * d / (2 * sigC * sigC)));
@@ -41,7 +45,8 @@ public class FilmLook {
             xa[x] = Math.max(0, Math.min(hwid - 1, a)); xb[x] = Math.max(0, Math.min(hwid - 1, a + 1));
             xw[x] = (x & 1) == 0 ? 192 : 64;
         }
-        this.str = s.strength * 256 / 100;
+        this.highlightTone = s.highlightTone;
+        this.shadowTone = s.shadowTone;
         this.grainAmt = (int) (st.grain * s.grain / 100.0 * 48);
         this.gsize = Math.max(1, st.grainSize);
         this.glowAmt = (int) (st.halation * s.halation / 100.0 * 3000);
@@ -64,7 +69,7 @@ public class FilmLook {
     public boolean wantsGlow() { return glowAmt > 0; }
 
     /** Extra rows needed above and below each strip (even number, 0 when denoise is off). */
-    public int margin() { return rh > 0 ? 2 * (rh + 1) : 0; }
+    public int margin() { return Math.max(rh > 0 ? 2 * (rh + 1) : 0, sharpAmt > 0 ? 1 : 0); }
 
     private void chromaDenoise(int[] in, int w, int inRows) {
         int hw = (w + 1) >> 1, hr = (inRows + 1) >> 1, n = hw * hr;
@@ -207,7 +212,28 @@ public class FilmLook {
                     gg = clamp(l + (((gg - l) * sat) >> 8));
                     gb = clamp(l + (((gb - l) * sat) >> 8));
                 }
-                r += ((gr - r) * str) >> 8; g += ((gg - g) * str) >> 8; b += ((gb - b) * str) >> 8;
+                r = gr; g = gg; b = gb;
+
+                int l = (77 * r + 151 * g + 28 * b) >> 8;
+                if (sharpAmt > 0) {
+                    int above = in[Math.max(0, ri - 1) * w + x];
+                    int below = in[Math.min(inRows - 1, ri + 1) * w + x];
+                    int left = in[ri * w + Math.max(0, x - 1)];
+                    int right = in[ri * w + Math.min(w - 1, x + 1)];
+                    int blur = ((77 * (above >> 16 & 255) + 151 * (above >> 8 & 255) + 28 * (above & 255))
+                            + (77 * (below >> 16 & 255) + 151 * (below >> 8 & 255) + 28 * (below & 255))
+                            + (77 * (left >> 16 & 255) + 151 * (left >> 8 & 255) + 28 * (left & 255))
+                            + (77 * (right >> 16 & 255) + 151 * (right >> 8 & 255) + 28 * (right & 255))) >> 10;
+                    int delta = (l - blur) * sharpAmt / 100;
+                    r = clamp(r + delta); g = clamp(g + delta); b = clamp(b + delta);
+                }
+
+                l = (77 * r + 151 * g + 28 * b) >> 8;
+                int shadow = toneWeight(160 - l);
+                int highlight = toneWeight(l - 64);
+                int toneDelta = ((shadowTone - 50) * 160 * shadow
+                        + (highlightTone - 50) * 160 * highlight) >> 16;
+                r = clamp(r + toneDelta); g = clamp(g + toneDelta); b = clamp(b + toneDelta);
 
                 if (glow != null) {
                     int xa = gx1[x], xb = gx2[x], wx = gwx[x];
@@ -237,6 +263,11 @@ public class FilmLook {
 
     private static int lerp(int a, int b, int c, int d, int wx, int wy) {
         return (((a * (256 - wx) + b * wx) * (256 - wy)) + ((c * (256 - wx) + d * wx) * wy)) >> 16;
+    }
+
+    private static int toneWeight(int value) {
+        int t = Math.max(0, Math.min(256, value * 256 / 128));
+        return t * t * (768 - 2 * t) >> 16;
     }
 
     private static int clamp(int v) { return v < 0 ? 0 : (v > 255 ? 255 : v); }

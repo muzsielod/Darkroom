@@ -5,8 +5,9 @@ package org.darkroom;
 
 /** All values 0..100. */
 public class DevelopSettings {
-    public int denoise = 40;
+    public int highlightTone = 50;
+    public int shadowTone = 50;
     public int grain = 50;
-    public int halation = 25;
-    public int strength = 100;
+    public int detail = 50;
+    public int halation = 0;
 }
