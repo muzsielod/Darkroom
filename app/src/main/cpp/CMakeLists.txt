@@ -15,6 +15,13 @@ if(NOT libraw_POPULATED)
     FetchContent_Populate(libraw)
 endif()
 
+set(LIBRAW_DATASTREAM_HEADER "${libraw_SOURCE_DIR}/libraw/libraw_datastream.h")
+file(READ "${LIBRAW_DATASTREAM_HEADER}" LIBRAW_DATASTREAM_CONTENTS)
+string(REPLACE "#include <fstream>"
+    "#ifndef LIBRAW_NO_IOSTREAMS_DATASTREAM\n#include <fstream>\n#endif"
+    LIBRAW_DATASTREAM_CONTENTS "${LIBRAW_DATASTREAM_CONTENTS}")
+file(WRITE "${LIBRAW_DATASTREAM_HEADER}" "${LIBRAW_DATASTREAM_CONTENTS}")
+
 file(GLOB_RECURSE LIBRAW_SOURCES "${libraw_SOURCE_DIR}/src/*.cpp")
 add_library(libraw STATIC ${LIBRAW_SOURCES})
 set_target_properties(libraw PROPERTIES POSITION_INDEPENDENT_CODE ON)
