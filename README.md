@@ -28,10 +28,17 @@ While watching, shoot RAW. New files in DCIM (and its sub-folders) are developed
 If a camera key does nothing, its code appears at the bottom of the home screen ("unmapped key: N").
 
 ## Build
-Open this repository directly in Android Studio (AGP 7.4.2, compileSdk 33, minSdk 10). The native build requires Android NDK
-25.2.9519653 and CMake 3.22.1; LibRaw 0.21.4 is downloaded at a pinned source revision during the build.
-The native decoder is built for 32-bit ARM, and LibRaw's LGPL/CDDL license texts are included in app assets.
-The GitHub Actions workflow builds directly from the checked-in project files and installs the required native tools.
+Open this repository root directly in Android Studio, or build from a terminal with JDK 17 and Gradle 7.5.1:
+
+```sh
+gradle assembleDebug
+```
+
+The Android SDK must include platform 33. The build uses Android Gradle Plugin 7.4.2, NDK 25.2.9519653,
+and CMake 3.22.1; Gradle installs the SDK build tools it needs. CMake downloads LibRaw 0.21.4 at a pinned
+source revision, so the first build needs network access. The native decoder is built for 32-bit ARM, and
+LibRaw's LGPL/CDDL license texts are included in app assets. GitHub Actions builds this same project root
+with the same JDK, Gradle, NDK, and CMake versions.
 
 ## Install on camera
 Sony-PMCA-RE (github.com/ma1co/Sony-PMCA-RE), needs a computer. Check your model is supported.

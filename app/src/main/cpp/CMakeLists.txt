@@ -17,8 +17,12 @@ endif()
 
 set(LIBRAW_DATASTREAM_HEADER "${libraw_SOURCE_DIR}/libraw/libraw_datastream.h")
 file(READ "${LIBRAW_DATASTREAM_HEADER}" LIBRAW_DATASTREAM_CONTENTS)
+string(FIND "${LIBRAW_DATASTREAM_CONTENTS}" "#include <fstream>" LIBRAW_FSTREAM_INCLUDE)
+if(LIBRAW_FSTREAM_INCLUDE EQUAL -1)
+    message(FATAL_ERROR "Pinned LibRaw datastream header no longer matches the Android compatibility patch")
+endif()
 string(REPLACE "#include <fstream>"
-    "#ifndef LIBRAW_NO_IOSTREAMS_DATASTREAM\n#include <fstream>\n#endif"
+    "#include <string>\n#ifndef LIBRAW_NO_IOSTREAMS_DATASTREAM\n#include <fstream>\n#endif"
     LIBRAW_DATASTREAM_CONTENTS "${LIBRAW_DATASTREAM_CONTENTS}")
 file(WRITE "${LIBRAW_DATASTREAM_HEADER}" "${LIBRAW_DATASTREAM_CONTENTS}")
 
