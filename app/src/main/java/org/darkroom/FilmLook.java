@@ -214,7 +214,7 @@ public class FilmLook {
                 }
                 r = gr; g = gg; b = gb;
 
-                int l = (77 * r + 151 * g + 28 * b) >> 8;
+                int lum = (77 * r + 151 * g + 28 * b) >> 8;
                 if (sharpAmt > 0) {
                     int above = in[Math.max(0, ri - 1) * w + x];
                     int below = in[Math.min(inRows - 1, ri + 1) * w + x];
@@ -224,13 +224,13 @@ public class FilmLook {
                             + (77 * (below >> 16 & 255) + 151 * (below >> 8 & 255) + 28 * (below & 255))
                             + (77 * (left >> 16 & 255) + 151 * (left >> 8 & 255) + 28 * (left & 255))
                             + (77 * (right >> 16 & 255) + 151 * (right >> 8 & 255) + 28 * (right & 255))) >> 10;
-                    int delta = (l - blur) * sharpAmt / 100;
+                    int delta = (lum - blur) * sharpAmt / 100;
                     r = clamp(r + delta); g = clamp(g + delta); b = clamp(b + delta);
                 }
 
-                l = (77 * r + 151 * g + 28 * b) >> 8;
-                int shadow = toneWeight(160 - l);
-                int highlight = toneWeight(l - 64);
+                lum = (77 * r + 151 * g + 28 * b) >> 8;
+                int shadow = toneWeight(160 - lum);
+                int highlight = toneWeight(lum - 64);
                 int toneDelta = ((shadowTone - 50) * 160 * shadow
                         + (highlightTone - 50) * 160 * highlight) >> 16;
                 r = clamp(r + toneDelta); g = clamp(g + toneDelta); b = clamp(b + toneDelta);
