@@ -1,0 +1,55 @@
+/* Darkroom - on-camera film "develop" app for old Sony Android cameras.
+ * Copyright (C) 2026 Darkroom contributors
+ * Licensed under the GNU General Public License v3 or later. See LICENSE. */
+package org.darkroom;
+
+import android.os.Handler;
+import android.os.Looper;
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+/** Manual mode: develops a chosen list of files. Callbacks run on the UI thread. */
+public class DevelopQueue extends Thread {
+    public interface Listener {
+        void onProgress(int fileIndex, int fileCount, String fileName, String stage, int percent);
+        void onFinished(boolean cancelled);
+    }
+
+    private final List<File> files;
+    private final FilmStock stock;
+    private final DevelopSettings settings;
+    private final Listener listener;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile boolean cancelled;
+
+    public DevelopQueue(List<File> files, FilmStock stock, DevelopSettings settings, Listener l) {
+        this.files = files; this.stock = stock; this.settings = settings; this.listener = l;
+    }
+
+    public void cancel() { cancelled = true; }
+
+    @Override public void run() {
+        final int n = files.size();
+        try {
+            for (int i = 0; i < n && !cancelled; i++) {
+                final int idx = i;
+                final File f = files.get(i);
+                try {
+                    Pipeline.process(f, Pipeline.outputFor(f), stock, settings, new Pipeline.Progress() {
+                        public void onStage(final String stage, final int pct) {
+                            ui.post(new Runnable() { public void run() {
+                                listener.onProgress(idx, n, f.getName(), stage, pct); } });
+                        }
+                        public boolean isCancelled() { return cancelled; }
+                    });
+                } catch (final IOException e) {
+                    ui.post(new Runnable() { public void run() {
+                        listener.onProgress(idx, n, f.getName(), "Error: " + e.getMessage(), 0); } });
+                }
+            }
+        } catch (InterruptedException e) { cancelled = true; }
+        final boolean c = cancelled;
+        ui.post(new Runnable() { public void run() { listener.onFinished(c); } });
+    }
+}

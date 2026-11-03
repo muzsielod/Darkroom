@@ -1,0 +1,139 @@
+/* Darkroom - on-camera film "develop" app for old Sony Android cameras.
+ * Copyright (C) 2026 Darkroom contributors
+ * Licensed under the GNU General Public License v3 or later. See LICENSE. */
+package org.darkroom;
+
+import android.app.Service;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.IBinder;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+
+/**
+ * Watches DCIM (and its sub-folders, e.g. 100MSDCF) for NEW raw files, then develops them
+ * one at a time into dark_NAME.jpg in the same folder. Uses polling (robust on SD cards).
+ */
+public class WatchService extends Service {
+    // Simple shared state for the UI (read once a second)
+    public static volatile boolean running;
+    public static volatile String status = "";
+    public static volatile String last = "";
+    public static volatile String info = "";
+    public static volatile int done, percent;
+
+    private static final long POLL_MS = 3000;
+    private final Handler h = new Handler();
+    private final BlockingQueue<File> queue = new LinkedBlockingQueue<File>();
+    private final Set<String> seen = new HashSet<String>();
+    private final Map<String, Long> sizes = new HashMap<String, Long>();
+    private volatile boolean stop;
+    private Thread worker;
+
+    private final Runnable poll = new Runnable() {
+        public void run() {
+            scan(false);
+            h.postDelayed(this, POLL_MS);
+        }
+    };
+
+    @Override public int onStartCommand(Intent i, int flags, int id) {
+        if (running) return START_STICKY;
+        running = true; stop = false; done = 0; percent = 0; last = "";
+        status = "Waiting for new RAW files";
+        if (Build.VERSION.SDK_INT >= 26) ForegroundHelper.start(this);
+        scan(true); // everything already on the card is ignored
+        h.postDelayed(poll, POLL_MS);
+        worker = new Thread(new Runnable() { public void run() { work(); } });
+        worker.start();
+        return START_STICKY;
+    }
+
+    private List<File> dirs() {
+        List<File> out = new ArrayList<File>();
+        File dcim = new File(Environment.getExternalStorageDirectory(), "DCIM");
+        out.add(dcim);
+        File[] sub = dcim.listFiles();
+        if (sub != null) for (File f : sub) if (f.isDirectory()) out.add(f);
+        return out;
+    }
+
+    private boolean wanted(String name) {
+        String n = name.toLowerCase();
+        if (n.startsWith(Pipeline.PREFIX)) return false;
+        if (n.endsWith(".arw")) return true;
+        return Prefs.jpeg(this) && (n.endsWith(".jpg") || n.endsWith(".jpeg"));
+    }
+
+    private void scan(boolean baseline) {
+        List<File> ds = dirs();
+        int unreadable = 0;
+        for (File d : ds) {
+            File[] files = d.listFiles();
+            if (files == null) { unreadable++; continue; }
+            for (File f : files) {
+                if (!f.isFile() || !wanted(f.getName())) continue;
+                String path = f.getAbsolutePath();
+                if (seen.contains(path)) continue;
+                if (baseline) { seen.add(path); continue; }
+                long len = f.length();
+                Long prev = sizes.get(path);
+                if (prev != null && prev.longValue() == len && len > 0) { // size stable = camera finished writing
+                    seen.add(path);
+                    sizes.remove(path);
+                    queue.add(f);
+                } else sizes.put(path, Long.valueOf(len));
+            }
+        }
+        if (unreadable > 0) info = "Cannot read " + unreadable + " folder(s) in DCIM (missing folder or no storage permission)";
+        else if (baseline) info = "Watching " + ds.size() + " folder(s) in DCIM. Ignoring " + seen.size() + " files already there.";
+    }
+
+    private void work() {
+        try {
+            while (!stop) {
+                final File f = queue.take();
+                status = "Developing " + f.getName();
+                percent = 0;
+                try {
+                    Pipeline.process(f, Pipeline.outputFor(f), Prefs.stock(this), Prefs.settings(this),
+                        new Pipeline.Progress() {
+                            public void onStage(String stage, int pct) {
+                                status = "Developing " + f.getName() + " - " + stage;
+                                percent = pct;
+                            }
+                            public boolean isCancelled() { return stop; }
+                        });
+                    done++;
+                    last = Pipeline.outputFor(f).getName();
+                } catch (IOException e) {
+                    last = "Error on " + f.getName() + ": " + e.getMessage();
+                }
+                percent = 0;
+                status = "Waiting for new RAW files";
+            }
+        } catch (InterruptedException e) { /* stopping */ }
+    }
+
+    @Override public void onDestroy() {
+        stop = true;
+        running = false;
+        h.removeCallbacks(poll);
+        if (worker != null) worker.interrupt();
+        status = "";
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+}

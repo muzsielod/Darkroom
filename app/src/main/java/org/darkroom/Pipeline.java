@@ -1,0 +1,214 @@
+/* Darkroom - on-camera film "develop" app for old Sony Android cameras.
+ * Copyright (C) 2026 Darkroom contributors
+ * Licensed under the GNU General Public License v3 or later. See LICENSE. */
+package org.darkroom;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapRegionDecoder;
+import android.graphics.Rect;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+
+public class Pipeline {
+    public interface Progress {
+        void onStage(String stage, int percent);
+        boolean isCancelled();
+    }
+    public static final String PREFIX = "dark_";
+
+    public static File outputFor(File in) {
+        String n = in.getName();
+        int d = n.lastIndexOf('.');
+        return new File(in.getParentFile(), PREFIX + (d > 0 ? n.substring(0, d) : n) + ".jpg");
+    }
+
+    public static void process(File in, File out, FilmStock stock, DevelopSettings s, Progress p)
+            throws InterruptedException, IOException {
+        p.onStage("Reading RAW", 2);
+        boolean raw = in.getName().toLowerCase().endsWith(".arw");
+        File src = in, tmpSrc = null;
+        if (raw) {
+            long[] r = findJpeg(in);
+            tmpSrc = new File(out.getParentFile(), out.getName() + ".src");
+            copyRange(in, r[0], r[1], tmpSrc);
+            src = tmpSrc;
+        }
+        try {
+            if (raw && RawDecoder.isAvailable()) {
+                develop(in, src, out, stock, s, p, out.getName().hashCode());
+            } else {
+                if (raw) p.onStage("Using embedded JPEG preview (RAW decode needs Android 4.1+)", 2);
+                develop(src, out, stock, s, p, out.getName().hashCode());
+            }
+        } finally {
+            if (tmpSrc != null) tmpSrc.delete();
+        }
+    }
+
+    private static void develop(File src, File out, FilmStock st, DevelopSettings s, Progress p, int seed)
+            throws IOException, InterruptedException {
+        BitmapRegionDecoder dec = BitmapRegionDecoder.newInstance(src.getAbsolutePath(), false);
+        try {
+            developRows(src, out, st, s, p, seed, new PixelSource() {
+                public int width() { return dec.getWidth(); }
+                public int height() { return dec.getHeight(); }
+                public void readRows(int top, int rows, int[] pixels) throws IOException {
+                    Rect rect = new Rect(0, top, dec.getWidth(), top + rows);
+                    Bitmap strip = dec.decodeRegion(rect, null);
+                    if (strip == null || strip.getWidth() != dec.getWidth() || strip.getHeight() != rows) {
+                        if (strip != null) strip.recycle();
+                        throw new IOException("Decode failed");
+                    }
+                    try {
+                        strip.getPixels(pixels, 0, dec.getWidth(), 0, 0, dec.getWidth(), rows);
+                    } finally {
+                        strip.recycle();
+                    }
+                }
+            });
+        } finally {
+            dec.recycle();
+        }
+    }
+
+    private static void develop(File raw, File glowSource, File out, FilmStock st,
+            DevelopSettings s, Progress p, int seed) throws IOException, InterruptedException {
+        final RawDecoder decoder = new RawDecoder(raw, p);
+        try {
+            decoder.develop(p);
+            developRows(glowSource, out, st, s, p, seed, new PixelSource() {
+                public int width() { return decoder.getWidth(); }
+                public int height() { return decoder.getHeight(); }
+                public void readRows(int top, int rows, int[] pixels) throws IOException {
+                    decoder.readRows(top, rows, pixels);
+                }
+            });
+        } finally {
+            decoder.close();
+        }
+    }
+
+    private interface PixelSource {
+        int width();
+        int height();
+        void readRows(int top, int rows, int[] pixels) throws IOException;
+    }
+
+    private static void developRows(File glowSource, File out, FilmStock st,
+            DevelopSettings s, Progress p, int seed, PixelSource source)
+            throws IOException, InterruptedException {
+        File tmp = new File(out.getParentFile(), out.getName() + ".tmp");
+        OutputStream fo = null;
+        boolean ok = false;
+        try {
+            int W = source.width(), H = source.height();
+            if (W <= 0 || H <= 0) throw new IOException("Invalid image dimensions");
+            FilmLook look = new FilmLook(st, s, seed, W, H);
+            int margin = look.margin();
+
+            if (look.wantsGlow()) {
+                p.onStage("Halation", 6);
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(glowSource.getAbsolutePath(), bounds);
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inSampleSize = 1;
+                while (bounds.outWidth / o.inSampleSize > 800) o.inSampleSize *= 2;
+                Bitmap g = BitmapFactory.decodeFile(glowSource.getAbsolutePath(), o);
+                if (g != null) {
+                    int gw = g.getWidth(), gh = g.getHeight();
+                    int[] px = new int[gw * gh];
+                    g.getPixels(px, 0, gw, 0, 0, gw, gh);
+                    g.recycle();
+                    look.setGlow(px, gw, gh);
+                }
+            }
+
+            fo = new BufferedOutputStream(new FileOutputStream(tmp), 1 << 16);
+            JpegWriter jw = new JpegWriter(fo, W, H, 92);
+            int stripRows = Math.max(8, Math.min(64, 250000 / W)) & ~1; // must stay even
+            int[] inBuf = null, outBuf = null;
+            int r0 = 0;
+            while (r0 < H) {
+                if (p.isCancelled()) return;
+                int rows = Math.min(stripRows, H - r0);
+                int top = Math.max(0, r0 - margin), bottom = Math.min(H, r0 + rows + margin);
+                int inRows = bottom - top;
+                try {
+                    if (inBuf == null || inBuf.length < W * inRows) { inBuf = new int[W * inRows]; outBuf = new int[W * rows]; }
+                    source.readRows(top, inRows, inBuf);
+                } catch (OutOfMemoryError e) {
+                    if (stripRows <= 8) throw new IOException("Not enough memory");
+                    stripRows = Math.max(8, stripRows / 2) & ~1;
+                    inBuf = null; outBuf = null;
+                    continue;
+                }
+                look.process(inBuf, W, inRows, r0 - top, rows, outBuf, r0);
+                jw.writeRows(outBuf, 0, W, rows);
+                r0 += rows;
+                p.onStage("Film look " + W + "x" + H, 10 + (int) ((long) r0 * 85 / H));
+            }
+
+            p.onStage("Saving", 97);
+            jw.finish();
+            fo.close();
+            fo = null;
+            if (out.exists()) out.delete();
+            if (!tmp.renameTo(out)) throw new IOException("Could not write " + out.getName());
+            ok = true;
+            p.onStage("Saving", 100);
+        } finally {
+            if (fo != null) { try { fo.close(); } catch (IOException e) { /* ignore */ } }
+            if (!ok) tmp.delete();
+        }
+    }
+
+    /** Returns {start, length} of the largest JPEG inside an ARW, or the whole file for a JPEG. */
+    private static long[] findJpeg(File f) throws IOException {
+        if (!f.getName().toLowerCase().endsWith(".arw")) return new long[] { 0, f.length() };
+        InputStream is = new BufferedInputStream(new FileInputStream(f), 1 << 16);
+        long pos = 0, open = -1, bestStart = -1, bestLen = 0;
+        int p1 = 0, p2 = 0, b;
+        try {
+            while ((b = is.read()) != -1) {
+                if (open < 0 && p2 == 0xFF && p1 == 0xD8 && b == 0xFF) open = pos - 2;
+                else if (open >= 0 && p1 == 0xFF && b == 0xD9) {
+                    long len = pos + 1 - open;
+                    if (len > bestLen) { bestLen = len; bestStart = open; }
+                    open = -1;
+                }
+                p2 = p1; p1 = b; pos++;
+            }
+        } finally { is.close(); }
+        if (bestStart < 0) throw new IOException("No embedded JPEG found");
+        return new long[] { bestStart, bestLen };
+    }
+
+    private static void copyRange(File in, long start, long len, File out) throws IOException {
+        File tmp = new File(out.getParentFile(), out.getName() + ".tmp");
+        RandomAccessFile raf = new RandomAccessFile(in, "r");
+        FileOutputStream fo = new FileOutputStream(tmp);
+        try {
+            raf.seek(start);
+            byte[] buf = new byte[1 << 16];
+            long left = len;
+            while (left > 0) {
+                int r = raf.read(buf, 0, (int) Math.min(buf.length, left));
+                if (r < 0) break;
+                fo.write(buf, 0, r);
+                left -= r;
+            }
+        } finally { raf.close(); fo.close(); }
+        if (out.exists()) out.delete();
+        if (!tmp.renameTo(out)) throw new IOException("Could not write " + out.getName());
+    }
+}
