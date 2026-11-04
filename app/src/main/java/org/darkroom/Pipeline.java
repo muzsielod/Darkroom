@@ -35,34 +35,30 @@ public class Pipeline {
     public static void process(File in, File out, File scratchDir, FilmStock stock,
             DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
-        if (scratchDir == null) {
-            File outputDir = out.getParentFile();
-            if (outputDir == null) throw new IOException("Scratch storage is unavailable");
-            scratchDir = outputDir;
-        }
-        ensureScratchDirectory(scratchDir);
+        if (scratchDir != null) ensureScratchDirectory(scratchDir);
         p.onStage("Reading RAW", 2);
         boolean raw = in.getName().toLowerCase().endsWith(".arw");
+        boolean rawDecoderAvailable = raw && RawDecoder.isAvailable();
+        boolean needsGlow = stock.halation > 0 && s.halation > 0;
+        boolean needsPreview = raw && (!rawDecoderAvailable || needsGlow);
         File src = in, tmpSrc = null;
         try {
-            long[] jpegRange = null;
-            if (raw) {
+            if (needsPreview) {
+                if (scratchDir == null) {
+                    throw new IOException("An embedded preview is required but no writable scratch directory is available");
+                }
                 try {
-                    jpegRange = findJpeg(in);
+                    long[] jpegRange = findJpeg(in);
+                    tmpSrc = File.createTempFile("darkroom-preview-", ".jpg", scratchDir);
+                    copyRange(in, jpegRange[0], jpegRange[1], tmpSrc);
                 } catch (IOException e) {
-                    throw new IOException("Could not read RAW file " + in.getAbsolutePath()
+                    throw new IOException("Could not stage embedded preview for " + in.getAbsolutePath()
+                            + (scratchDir == null ? "" : " in " + scratchDir.getAbsolutePath())
                             + ": " + e.getMessage(), e);
                 }
-                try {
-                    tmpSrc = File.createTempFile("darkroom-preview-", ".jpg", scratchDir);
-                } catch (IOException e) {
-                    throw new IOException("Could not create preview file in "
-                            + scratchDir.getAbsolutePath() + ": " + e.getMessage(), e);
-                }
-                copyRange(in, jpegRange[0], jpegRange[1], tmpSrc);
                 src = tmpSrc;
             }
-            if (raw && RawDecoder.isAvailable()) {
+            if (rawDecoderAvailable) {
                 develop(in, src, out, scratchDir, stock, s, p, out.getName().hashCode());
             } else {
                 if (raw) p.onStage("Using embedded JPEG preview (RAW decode needs Android 4.1+)", 2);
@@ -126,13 +122,17 @@ public class Pipeline {
     private static void developRows(File glowSource, File out, File scratchDir, FilmStock st,
             DevelopSettings s, Progress p, int seed, PixelSource source)
             throws IOException, InterruptedException {
-        File tmp;
-        try {
-            tmp = File.createTempFile("darkroom-output-", ".jpg", scratchDir);
-        } catch (IOException e) {
-            throw scratchSpaceError(scratchDir, e);
+        boolean directOutput = scratchDir == null;
+        File tmp = out;
+        if (!directOutput) {
+            try {
+                tmp = File.createTempFile("darkroom-output-", ".jpg", scratchDir);
+            } catch (IOException e) {
+                throw scratchSpaceError(scratchDir, e);
+            }
         }
         OutputStream fo = null;
+        boolean complete = false;
         try {
             int W = source.width(), H = source.height();
             if (W <= 0 || H <= 0) throw new IOException("Invalid image dimensions");
@@ -186,13 +186,18 @@ public class Pipeline {
             jw.finish();
             fo.close();
             fo = null;
-            copyOutput(tmp, out);
+            if (!directOutput) copyOutput(tmp, out);
             p.onStage("Saving", 100);
+            complete = true;
         } catch (IOException e) {
+            if (directOutput) {
+                throw new IOException("Could not write output " + out.getAbsolutePath() + ": " + e.getMessage(), e);
+            }
             throw scratchSpaceError(scratchDir, e);
         } finally {
             if (fo != null) { try { fo.close(); } catch (IOException e) { /* ignore */ } }
-            tmp.delete();
+            if (!directOutput) tmp.delete();
+            else if (!complete) out.delete();
         }
     }
 
