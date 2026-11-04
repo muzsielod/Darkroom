@@ -63,14 +63,29 @@ public class MainActivity extends Activity {
         dir = root;
         stock = Prefs.stock(this);
         settings = Prefs.settings(this);
-        if (Build.VERSION.SDK_INT >= 23
-                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= 23 && !hasStoragePermission()) {
             requestPermissions(new String[] {
                 Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE }, 1);
         } else begin();
     }
 
-    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) { begin(); }
+    private boolean hasStoragePermission() {
+        return Build.VERSION.SDK_INT < 23
+                || (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != 1) return;
+        if (!hasStoragePermission()) {
+            Toast.makeText(this, "Storage permission is required to develop photos in DCIM",
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        begin();
+    }
 
     private void begin() { if (WatchService.running) showWatch(); else showHome(); }
 
