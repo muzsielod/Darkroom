@@ -30,8 +30,11 @@ balanced at 50, with chroma denoise below 50 and sharpening above 50. Grain uses
 profile. Halation is off by default.
 
 While watching, shoot RAW. New files in DCIM (and its sub-folders) are developed one at a time into
-`dark_NAME.jpg` next to the original. The completed JPEG is staged in app-private cache before being
-copied to the card, so no intermediate `.tmp` file is created beside the RAW. Use the dial or arrow
+`dark_NAME.jpg` next to the original. Embedded previews and completed JPEGs are staged in the
+external-storage app cache (on the camera's card) before the final JPEG is copied next to the RAW,
+so large temporary files do not consume the camera's limited internal storage and no intermediate
+`.tmp` file is created beside the RAW. This uses card space for temporary files, not as RAM or swap.
+Use the dial or arrow
 keys to focus Minimize, Stop watching, or Exit app; press centre/Enter to activate. Exit app stops
 the watcher as well as closing the screen. Files already on the card at start are ignored.
 If a camera key does nothing, its code appears at the bottom of the home screen ("unmapped key: N").
