@@ -40,6 +40,7 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
+    private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.jpeg, R.id.start
     };
@@ -196,9 +197,39 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private void moveWatchFocus(int direction) {
+        int current = 0;
+        for (int i = 0; i < WATCH_CONTROLS.length; i++) {
+            if (findViewById(WATCH_CONTROLS[i]).hasFocus()) { current = i; break; }
+        }
+        int next = (current + direction + WATCH_CONTROLS.length) % WATCH_CONTROLS.length;
+        findViewById(WATCH_CONTROLS[next]).requestFocus();
+    }
+
+    private boolean handleWatchDialKey(int keyCode) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+            moveWatchFocus(-1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            moveWatchFocus(1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            View focused = getCurrentFocus();
+            if (focused != null && focused.isClickable()) {
+                focused.performClick();
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (screen == SETTINGS && event.getAction() == KeyEvent.ACTION_DOWN
                 && handleSettingDialKey(event.getKeyCode())) return true;
+        if (screen == WATCH && event.getAction() == KeyEvent.ACTION_DOWN
+                && handleWatchDialKey(event.getKeyCode())) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -221,6 +252,20 @@ public class MainActivity extends Activity {
                 stopService(new Intent(MainActivity.this, WatchService.class));
                 showHome();
             }
+        });
+        ((Button) findViewById(R.id.exit)).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                stopService(new Intent(MainActivity.this, WatchService.class));
+                finish();
+            }
+        });
+        for (int id : WATCH_CONTROLS) {
+            View control = findViewById(id);
+            control.setFocusable(true);
+            control.setFocusableInTouchMode(true);
+        }
+        findViewById(R.id.minimize).post(new Runnable() {
+            public void run() { findViewById(R.id.minimize).requestFocus(); }
         });
         ui.removeCallbacks(refresh);
         ui.post(refresh);
@@ -326,7 +371,7 @@ public class MainActivity extends Activity {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
             if (screen == HOME) { startWatching(); moveTaskToBack(true); return true; }
             if (screen == SETTINGS) { startWatching(); moveTaskToBack(true); return true; }
-            if (screen == WATCH) { moveTaskToBack(true); return true; }
+            if (screen == WATCH) { findViewById(R.id.minimize).requestFocus(); return true; }
         }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (screen == WATCH) moveTaskToBack(true); // service keeps running
