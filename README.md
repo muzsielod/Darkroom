@@ -19,9 +19,9 @@ name on a label strip below. Every film in `FilmStock.defaults()` is one slide, 
 |---|---|---|
 | Right / Left | Swipe left / right | Next / previous film |
 | Centre (OK) | Tap | Load film and start watching |
-| Down | Swipe down | Options (colour denoise, grain, halation, strength) |
+| Down | Swipe down | Options (H-Tone, S-Tone, grain, detail, halation) |
 | Up | Swipe up | Pick existing files and develop them |
-| MENU | | Load film, start watching and minimize |
+| MENU | | Start watching and minimize from home; focus watch actions while watching |
 
 In Options, use the camera dial's up/down controls to select a setting and left/right to adjust it;
 press centre on the JPEG checkbox to toggle it or on Start to begin watching. H-Tone and S-Tone are
@@ -30,7 +30,10 @@ balanced at 50, with chroma denoise below 50 and sharpening above 50. Grain uses
 profile. Halation is off by default.
 
 While watching, shoot RAW. New files in DCIM (and its sub-folders) are developed one at a time into
-`dark_NAME.jpg` next to the original. Files already on the card at start are ignored.
+`dark_NAME.jpg` next to the original. The completed JPEG is staged in app-private cache before being
+copied to the card, so no intermediate `.tmp` file is created beside the RAW. Use the dial or arrow
+keys to focus Minimize, Stop watching, or Exit app; press centre/Enter to activate. Exit app stops
+the watcher as well as closing the screen. Files already on the card at start are ignored.
 If a camera key does nothing, its code appears at the bottom of the home screen ("unmapped key: N").
 
 ## Build
