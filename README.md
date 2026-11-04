@@ -31,9 +31,11 @@ profile. Halation is off by default.
 
 While watching, shoot RAW. New files in DCIM (and its sub-folders) are developed one at a time into
 `dark_NAME.jpg` next to the original. Embedded previews and completed JPEGs are staged in the
-external-storage app cache (on the camera's card) before the final JPEG is copied next to the RAW,
-so large temporary files do not consume the camera's limited internal storage and no intermediate
-`.tmp` file is created beside the RAW. This uses card space for temporary files, not as RAM or swap.
+external-storage app cache (on the camera's card) before the final JPEG is copied next to the RAW.
+If Android does not provide that cache directory, Darkroom uses a hidden `.darkroom-cache` folder
+beside the output instead. This keeps large temporary files off the camera's limited internal
+storage and avoids intermediate `.tmp` files beside the RAW. This uses card space for temporary
+files, not as RAM or swap.
 Use the dial or arrow
 keys to focus Minimize, Stop watching, or Exit app; press centre/Enter to activate. Exit app stops
 the watcher as well as closing the screen. Files already on the card at start are ignored.
