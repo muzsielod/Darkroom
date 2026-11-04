@@ -13,7 +13,7 @@ import java.util.List;
 public class DevelopQueue extends Thread {
     public interface Listener {
         void onProgress(int fileIndex, int fileCount, String fileName, String stage, int percent);
-        void onFinished(boolean cancelled);
+        void onFinished(boolean cancelled, int failures, String lastError);
     }
 
     private final List<File> files;
@@ -34,6 +34,8 @@ public class DevelopQueue extends Thread {
 
     @Override public void run() {
         final int n = files.size();
+        int failures = 0;
+        String lastError = "";
         try {
             for (int i = 0; i < n && !cancelled; i++) {
                 final int idx = i;
@@ -48,12 +50,16 @@ public class DevelopQueue extends Thread {
                         public boolean isCancelled() { return cancelled; }
                     });
                 } catch (final IOException e) {
+                    failures++;
+                    lastError = f.getName() + ": " + e.getMessage();
                     ui.post(new Runnable() { public void run() {
                         listener.onProgress(idx, n, f.getName(), "Error: " + e.getMessage(), 0); } });
                 }
             }
         } catch (InterruptedException e) { cancelled = true; }
         final boolean c = cancelled;
-        ui.post(new Runnable() { public void run() { listener.onFinished(c); } });
+        final int failed = failures;
+        final String error = lastError;
+        ui.post(new Runnable() { public void run() { listener.onFinished(c, failed, error); } });
     }
 }

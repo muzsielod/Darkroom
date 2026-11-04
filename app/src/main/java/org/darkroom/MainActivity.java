@@ -366,8 +366,10 @@ public class MainActivity extends Activity {
                 bar.setProgress(pct);
                 overall.setText("Photo " + (i + 1) + " of " + n);
             }
-            public void onFinished(boolean cancelled) {
-                stage.setText(cancelled ? "Cancelled" : "Done - dark_ files saved next to the originals");
+            public void onFinished(boolean cancelled, int failures, String lastError) {
+                if (cancelled) stage.setText("Cancelled");
+                else if (failures > 0) stage.setText("Failed: " + failures + " photo(s)\n" + lastError);
+                else stage.setText("Done - dark_ files saved next to the originals");
                 cancel.setText("Back to start");
                 queue = null;
             }
