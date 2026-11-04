@@ -47,8 +47,18 @@ public class Pipeline {
         try {
             long[] jpegRange = null;
             if (raw) {
-                jpegRange = findJpeg(in);
-                tmpSrc = File.createTempFile("darkroom-preview-", ".jpg", scratchDir);
+                try {
+                    jpegRange = findJpeg(in);
+                } catch (IOException e) {
+                    throw new IOException("Could not read RAW file " + in.getAbsolutePath()
+                            + ": " + e.getMessage(), e);
+                }
+                try {
+                    tmpSrc = File.createTempFile("darkroom-preview-", ".jpg", scratchDir);
+                } catch (IOException e) {
+                    throw new IOException("Could not create preview file in "
+                            + scratchDir.getAbsolutePath() + ": " + e.getMessage(), e);
+                }
                 copyRange(in, jpegRange[0], jpegRange[1], tmpSrc);
                 src = tmpSrc;
             }
@@ -251,36 +261,34 @@ public class Pipeline {
     }
 
     private static void copyRange(File in, long start, long len, File out) throws IOException {
-        File tmp = new File(out.getParentFile(), out.getName() + ".tmp");
-        boolean copied = false;
+        RandomAccessFile raf;
         try {
-            RandomAccessFile raf = new RandomAccessFile(in, "r");
+            raf = new RandomAccessFile(in, "r");
+        } catch (IOException e) {
+            throw new IOException("Could not reopen RAW file " + in.getAbsolutePath()
+                    + ": " + e.getMessage(), e);
+        }
+        FileOutputStream fo = null;
+        try {
+            fo = new FileOutputStream(out);
+            raf.seek(start);
+            byte[] buf = new byte[1 << 16];
+            long left = len;
+            while (left > 0) {
+                int r = raf.read(buf, 0, (int) Math.min(buf.length, left));
+                if (r < 0) throw new IOException("RAW file ended while copying its embedded JPEG");
+                fo.write(buf, 0, r);
+                left -= r;
+            }
+        } catch (IOException e) {
+            throw new IOException("Could not extract embedded JPEG from " + in.getAbsolutePath()
+                    + " to " + out.getAbsolutePath() + ": " + e.getMessage(), e);
+        } finally {
             try {
-                FileOutputStream fo = new FileOutputStream(tmp);
-                try {
-                    raf.seek(start);
-                    byte[] buf = new byte[1 << 16];
-                    long left = len;
-                    while (left > 0) {
-                        int r = raf.read(buf, 0, (int) Math.min(buf.length, left));
-                        if (r < 0) throw new IOException("RAW file ended while copying its embedded JPEG");
-                        fo.write(buf, 0, r);
-                        left -= r;
-                    }
-                } finally {
-                    fo.close();
-                }
+                if (fo != null) fo.close();
             } finally {
                 raf.close();
             }
-            copied = true;
-        } finally {
-            if (!copied) tmp.delete();
-        }
-        if (out.exists() && !out.delete()) throw new IOException("Could not replace " + out.getName());
-        if (!tmp.renameTo(out)) {
-            tmp.delete();
-            throw new IOException("Could not write " + out.getName());
         }
     }
 }
