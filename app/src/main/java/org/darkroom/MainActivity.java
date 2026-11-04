@@ -240,11 +240,60 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private boolean handleBrowseDialKey(int keyCode) {
+        ListView list = (ListView) findViewById(R.id.list);
+        View next = findViewById(R.id.next);
+        if (list == null || next == null) return false;
+        if (next.hasFocus()) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                list.requestFocus();
+                if (list.getCount() > 0) list.setSelection(list.getCount() - 1);
+                return true;
+            }
+            return false;
+        }
+        if (!list.hasFocus()) {
+            list.requestFocus();
+            return false;
+        }
+        int count = list.getCount();
+        int position = list.getSelectedItemPosition();
+        if (position < 0) position = 0;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            if (position == 0) return true;
+            list.setSelection(position - 1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (position >= count - 1) {
+                next.requestFocus();
+                return true;
+            }
+            list.setSelection(position + 1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+            if (!dir.equals(root)) { dir = dir.getParentFile(); showBrowse(0); }
+            else showHome();
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (position >= 0 && position < count) list.performItemClick(
+                    list.getChildAt(position - list.getFirstVisiblePosition()), position,
+                    list.getItemIdAtPosition(position));
+            return true;
+        }
+        return false;
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (screen == SETTINGS && event.getAction() == KeyEvent.ACTION_DOWN
                 && handleSettingDialKey(event.getKeyCode())) return true;
         if (screen == WATCH && event.getAction() == KeyEvent.ACTION_DOWN
                 && handleWatchDialKey(event.getKeyCode())) return true;
+        if (screen == BROWSE && event.getAction() == KeyEvent.ACTION_DOWN
+                && handleBrowseDialKey(event.getKeyCode())) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -331,23 +380,38 @@ public class MainActivity extends Activity {
         ListView list = (ListView) findViewById(R.id.list);
         list.setAdapter(new ArrayAdapter<String>(this, R.layout.row, labels));
         list.setSelection(position);
+        list.setFocusable(true);
+        list.setFocusableInTouchMode(true);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
-                if (hasUp && pos == 0) { dir = dir.getParentFile(); showBrowse(0); return; }
-                File f = entries.get(hasUp ? pos - 1 : pos);
-                if (f.isDirectory()) { dir = f; showBrowse(0); }
-                else {
-                    if (selected.contains(f)) selected.remove(f); else selected.add(f);
-                    showBrowse(pos);
-                }
+                activateBrowseItem(entries, hasUp, pos);
             }
         });
-        ((Button) findViewById(R.id.next)).setOnClickListener(new View.OnClickListener() {
+        Button next = (Button) findViewById(R.id.next);
+        next.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
                 else showProgress();
             }
         });
+        list.post(new Runnable() {
+            public void run() {
+                list.requestFocus();
+                if (list.getCount() > 0) list.setSelection(Math.max(0, Math.min(position, list.getCount() - 1)));
+            }
+        });
+    }
+
+    private void activateBrowseItem(List<File> entries, boolean hasUp, int position) {
+        if (hasUp && position == 0) { dir = dir.getParentFile(); showBrowse(0); return; }
+        int index = position - (hasUp ? 1 : 0);
+        if (index < 0 || index >= entries.size()) return;
+        File f = entries.get(index);
+        if (f.isDirectory()) { dir = f; showBrowse(0); }
+        else {
+            if (selected.contains(f)) selected.remove(f); else selected.add(f);
+            showBrowse(position);
+        }
     }
 
     private void showProgress() {
