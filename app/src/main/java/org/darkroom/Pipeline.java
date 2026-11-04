@@ -38,7 +38,7 @@ public class Pipeline {
         if (scratchDir == null) {
             File outputDir = out.getParentFile();
             if (outputDir == null) throw new IOException("Scratch storage is unavailable");
-            scratchDir = new File(outputDir, ".darkroom-cache");
+            scratchDir = outputDir;
         }
         ensureScratchDirectory(scratchDir);
         p.onStage("Reading RAW", 2);
