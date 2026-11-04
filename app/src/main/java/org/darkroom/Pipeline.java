@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
 import android.graphics.Rect;
+import android.os.Environment;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -34,6 +35,7 @@ public class Pipeline {
     public static void process(File in, File out, File scratchDir, FilmStock stock,
             DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
+        ensureScratchDirectory(scratchDir);
         p.onStage("Reading RAW", 2);
         boolean raw = in.getName().toLowerCase().endsWith(".arw");
         File src = in, tmpSrc = null;
@@ -109,7 +111,12 @@ public class Pipeline {
     private static void developRows(File glowSource, File out, File scratchDir, FilmStock st,
             DevelopSettings s, Progress p, int seed, PixelSource source)
             throws IOException, InterruptedException {
-        File tmp = File.createTempFile("darkroom-output-", ".jpg", scratchDir);
+        File tmp;
+        try {
+            tmp = File.createTempFile("darkroom-output-", ".jpg", scratchDir);
+        } catch (IOException e) {
+            throw scratchSpaceError(scratchDir, e);
+        }
         OutputStream fo = null;
         try {
             int W = source.width(), H = source.height();
@@ -166,10 +173,31 @@ public class Pipeline {
             fo = null;
             copyOutput(tmp, out);
             p.onStage("Saving", 100);
+        } catch (IOException e) {
+            throw scratchSpaceError(scratchDir, e);
         } finally {
             if (fo != null) { try { fo.close(); } catch (IOException e) { /* ignore */ } }
             tmp.delete();
         }
+    }
+
+    private static void ensureScratchDirectory(File dir) throws IOException {
+        if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
+            throw new IOException("External storage is not mounted; insert or mount the SD card");
+        }
+        if (dir == null) throw new IOException("External-storage cache is unavailable");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new IOException("Could not create external-storage cache: " + dir.getAbsolutePath());
+        }
+        if (!dir.canWrite()) {
+            throw new IOException("External-storage cache is not writable: " + dir.getAbsolutePath());
+        }
+    }
+
+    private static IOException scratchSpaceError(File dir, IOException cause) {
+        long free = dir == null ? 0 : dir.getUsableSpace();
+        return new IOException("SD-card scratch storage (" + (dir == null ? "unavailable" : dir.getAbsolutePath())
+                + ", " + free / (1024 * 1024) + " MiB free): " + cause.getMessage(), cause);
     }
 
     private static void copyOutput(File staged, File out) throws IOException {

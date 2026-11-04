@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
         final TextView overall = (TextView) findViewById(R.id.overall);
         final ProgressBar bar = (ProgressBar) findViewById(R.id.bar);
         final Button cancel = (Button) findViewById(R.id.cancel);
-        queue = new DevelopQueue(new ArrayList<File>(selected), getCacheDir(),
+        queue = new DevelopQueue(new ArrayList<File>(selected), getExternalCacheDir(),
             stock, settings, new DevelopQueue.Listener() {
             public void onProgress(int i, int n, String name, String st, int pct) {
                 file.setText(name);
