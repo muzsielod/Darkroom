@@ -35,6 +35,11 @@ public class Pipeline {
     public static void process(File in, File out, File scratchDir, FilmStock stock,
             DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
+        if (scratchDir == null) {
+            File outputDir = out.getParentFile();
+            if (outputDir == null) throw new IOException("Scratch storage is unavailable");
+            scratchDir = new File(outputDir, ".darkroom-cache");
+        }
         ensureScratchDirectory(scratchDir);
         p.onStage("Reading RAW", 2);
         boolean raw = in.getName().toLowerCase().endsWith(".arw");
