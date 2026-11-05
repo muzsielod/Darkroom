@@ -35,6 +35,8 @@ external-storage app cache on the camera's card. Embedded previews are read dire
 file, without staging another copy. If Android's direct file API cannot create the JPEG, Darkroom
 also tries the Android MediaStore provider at the same final path. Incomplete output is removed on
 failure. Temporary files use storage, not RAM or swap.
+In the existing-photo browser, navigate to the photo folder and choose **Test write access here**
+to create, write, and remove a tiny test file there without processing an image.
 Use the dial or arrow
 keys to focus Minimize, Stop watching, or Exit app; press centre/Enter to activate. Exit app stops
 the watcher as well as closing the screen. Files already on the card at start are ignored.

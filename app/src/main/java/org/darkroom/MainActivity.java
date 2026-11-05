@@ -4,6 +4,7 @@
 package org.darkroom;
 
 import android.Manifest;
+import android.app.AlertDialog;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -27,6 +28,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -242,12 +245,28 @@ public class MainActivity extends Activity {
 
     private boolean handleBrowseDialKey(int keyCode) {
         ListView list = (ListView) findViewById(R.id.list);
+        View testWrite = findViewById(R.id.test_write);
         View next = findViewById(R.id.next);
-        if (list == null || next == null) return false;
+        if (list == null || testWrite == null || next == null) return false;
         if (next.hasFocus()) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                testWrite.requestFocus();
+                return true;
+            }
+            return false;
+        }
+        if (testWrite.hasFocus()) {
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
                 list.requestFocus();
                 if (list.getCount() > 0) list.setSelection(list.getCount() - 1);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                next.requestFocus();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                testWrite.performClick();
                 return true;
             }
             return false;
@@ -266,7 +285,7 @@ public class MainActivity extends Activity {
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
             if (position >= count - 1) {
-                next.requestFocus();
+                testWrite.requestFocus();
                 return true;
             }
             list.setSelection(position + 1);
@@ -285,6 +304,57 @@ public class MainActivity extends Activity {
             return true;
         }
         return false;
+    }
+
+    private void testWriteAccess() {
+        File testFile = null;
+        FileOutputStream output = null;
+        String failure = null;
+        try {
+            if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
+                throw new IOException("Storage is not mounted for writing");
+            }
+            if (!dir.isDirectory()) throw new IOException("Selected path is not a folder");
+            testFile = File.createTempFile("darkroom-write-test-", ".tmp", dir);
+            output = new FileOutputStream(testFile);
+            output.write(new byte[] { 'D', 'R', 'W', 'T' });
+            output.flush();
+            output.close();
+            output = null;
+            if (!testFile.delete()) {
+                throw new IOException("Write succeeded, but test file could not be deleted: "
+                        + testFile.getAbsolutePath());
+            }
+        } catch (IOException e) {
+            failure = e.getMessage();
+        } catch (SecurityException e) {
+            failure = "Permission denied: " + e.getMessage();
+        } finally {
+            if (output != null) {
+                try {
+                    output.close();
+                } catch (IOException e) {
+                    if (failure == null) failure = "Could not close test file: " + e.getMessage();
+                }
+            }
+            if (testFile != null) {
+                try {
+                    if (testFile.exists() && !testFile.delete() && failure == null) {
+                        failure = "Could not delete test file: " + testFile.getAbsolutePath();
+                    }
+                } catch (SecurityException e) {
+                    if (failure == null) failure = "Permission denied deleting test file: " + e.getMessage();
+                }
+            }
+        }
+        String result = failure == null
+                ? "Write and delete succeeded in:\n" + dir.getAbsolutePath()
+                : "Storage test failed in:\n" + dir.getAbsolutePath() + "\n\n" + failure;
+        new AlertDialog.Builder(this)
+                .setTitle("Storage test")
+                .setMessage(result)
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -402,12 +472,22 @@ public class MainActivity extends Activity {
             }
         });
         Button next = (Button) findViewById(R.id.next);
+        Button testWrite = (Button) findViewById(R.id.test_write);
+        testWrite.setFocusable(true);
+        testWrite.setFocusableInTouchMode(true);
+        testWrite.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { testWriteAccess(); }
+        });
+        list.setNextFocusDownId(R.id.test_write);
+        testWrite.setNextFocusDownId(R.id.next);
+        testWrite.setNextFocusUpId(R.id.list);
         next.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
                 else showProgress();
             }
         });
+        next.setNextFocusUpId(R.id.test_write);
         list.post(new Runnable() {
             public void run() {
                 list.requestFocus();
