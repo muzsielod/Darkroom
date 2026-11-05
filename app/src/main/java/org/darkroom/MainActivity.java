@@ -582,7 +582,7 @@ public class MainActivity extends Activity {
     // ---------- Manual: browse + progress ----------
     private static boolean isPhoto(File f) {
         String n = f.getName().toLowerCase();
-        return !Pipeline.isOutputName(n) && (n.endsWith(".arw") || n.endsWith(".jpg") || n.endsWith(".jpeg"));
+        return !Pipeline.isOutputName(n) && (n.endsWith(".jpg") || n.endsWith(".jpeg"));
     }
 
     private List<File> listEntries() {

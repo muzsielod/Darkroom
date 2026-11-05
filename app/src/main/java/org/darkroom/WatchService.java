@@ -72,8 +72,7 @@ public class WatchService extends Service {
     private boolean wanted(String name) {
         String n = name.toLowerCase();
         if (Pipeline.isOutputName(n)) return false;
-        if (n.endsWith(".arw")) return true;
-        return Prefs.jpeg(this) && (n.endsWith(".jpg") || n.endsWith(".jpeg"));
+        return (n.endsWith(".jpg") || n.endsWith(".jpeg"));
     }
 
     private void scan(boolean baseline) {

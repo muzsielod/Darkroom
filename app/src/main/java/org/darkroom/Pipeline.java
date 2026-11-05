@@ -52,7 +52,7 @@ public class Pipeline {
         if (scratchDir != null) ensureScratchDirectory(scratchDir);
         p.onStage("Reading RAW", 2);
         boolean raw = in.getName().toLowerCase().endsWith(".arw");
-        boolean rawDecoderAvailable = raw && RawDecoder.isAvailable();
+        boolean rawDecoderAvailable = false;
         boolean needsGlow = stock.halation > 0 && s.halation > 0;
         long[] jpegRange = raw && (!rawDecoderAvailable || needsGlow) ? findJpeg(in) : null;
         if (raw && !rawDecoderAvailable) {
