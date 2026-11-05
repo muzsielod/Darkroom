@@ -4,14 +4,18 @@
 package org.darkroom;
 
 import android.Manifest;
-import android.app.AlertDialog;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.provider.MediaStore;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.Animation;
@@ -30,6 +34,7 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -307,9 +312,22 @@ public class MainActivity extends Activity {
     }
 
     private void testWriteAccess() {
+        String directResult = testDirectFileWrite();
+        String mediaStoreResult = testMediaStoreWrite();
+        String result = "Direct file API:\n" + directResult
+                + "\n\nMediaStore API:\n" + mediaStoreResult
+                + "\n\nFolder:\n" + dir.getAbsolutePath();
+        new AlertDialog.Builder(this)
+                .setTitle("Storage test")
+                .setMessage(result)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private String testDirectFileWrite() {
         File testFile = null;
         FileOutputStream output = null;
-        String failure = null;
+        String result = "Write and delete succeeded";
         try {
             if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
                 throw new IOException("Storage is not mounted for writing");
@@ -326,35 +344,87 @@ public class MainActivity extends Activity {
                         + testFile.getAbsolutePath());
             }
         } catch (IOException e) {
-            failure = e.getMessage();
+            result = "Failed: " + e.getMessage();
         } catch (SecurityException e) {
-            failure = "Permission denied: " + e.getMessage();
+            result = "Permission denied: " + e.getMessage();
         } finally {
             if (output != null) {
                 try {
                     output.close();
                 } catch (IOException e) {
-                    if (failure == null) failure = "Could not close test file: " + e.getMessage();
+                    result += "; close failed: " + e.getMessage();
                 }
             }
             if (testFile != null) {
                 try {
-                    if (testFile.exists() && !testFile.delete() && failure == null) {
-                        failure = "Could not delete test file: " + testFile.getAbsolutePath();
+                    if (testFile.exists() && !testFile.delete()) {
+                        result += "; could not delete test file: " + testFile.getAbsolutePath();
                     }
                 } catch (SecurityException e) {
-                    if (failure == null) failure = "Permission denied deleting test file: " + e.getMessage();
+                    result += "; permission denied deleting test file: " + e.getMessage();
                 }
             }
         }
-        String result = failure == null
-                ? "Write and delete succeeded in:\n" + dir.getAbsolutePath()
-                : "Storage test failed in:\n" + dir.getAbsolutePath() + "\n\n" + failure;
-        new AlertDialog.Builder(this)
-                .setTitle("Storage test")
-                .setMessage(result)
-                .setPositiveButton("OK", null)
-                .show();
+        return result;
+    }
+
+    private String testMediaStoreWrite() {
+        ContentResolver resolver = getContentResolver();
+        Uri uri = null;
+        OutputStream output = null;
+        File outputFile = new File(dir, "darkroom-write-test-" + System.currentTimeMillis() + ".tmp");
+        String result = "Write and delete succeeded";
+        try {
+            if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
+                throw new IOException("Storage is not mounted for writing");
+            }
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DATA, outputFile.getAbsolutePath());
+            values.put(MediaStore.Images.Media.TITLE, outputFile.getName());
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, outputFile.getName());
+            values.put(MediaStore.Images.Media.MIME_TYPE, "application/octet-stream");
+            uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IOException("MediaStore insert returned no URI");
+            output = resolver.openOutputStream(uri);
+            if (output == null) throw new IOException("MediaStore returned no output stream");
+            output.write(new byte[] { 'D', 'R', 'W', 'T' });
+            output.flush();
+            output.close();
+            output = null;
+            if (!outputFile.isFile() || outputFile.length() != 4) {
+                throw new IOException("MediaStore stream closed but expected file was not created: "
+                        + outputFile.getAbsolutePath());
+            }
+        } catch (IOException e) {
+            result = "Failed: " + e.getMessage();
+        } catch (RuntimeException e) {
+            result = "Failed: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+        } finally {
+            if (output != null) {
+                try {
+                    output.close();
+                } catch (IOException e) {
+                    result += "; stream close failed: " + e.getMessage();
+                }
+            }
+            if (uri != null) {
+                try {
+                    if (resolver.delete(uri, null, null) <= 0) {
+                        result += "; could not delete MediaStore row " + uri;
+                    }
+                } catch (RuntimeException e) {
+                    result += "; MediaStore delete failed: " + e.getMessage();
+                }
+            }
+            if (outputFile.exists()) {
+                try {
+                    if (!outputFile.delete()) result += "; could not remove test file " + outputFile.getAbsolutePath();
+                } catch (SecurityException e) {
+                    result += "; permission denied removing test file: " + e.getMessage();
+                }
+            }
+        }
+        return result;
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
