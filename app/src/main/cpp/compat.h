@@ -1,5 +1,6 @@
 #pragma once
 #include <stddef.h>
+#include <sys/types.h>
 
 // Old Android NDK headers (API < 21) do not declare swab().
 static inline void swab(const void *from, void *to, ssize_t n) {
