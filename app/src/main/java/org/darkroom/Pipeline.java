@@ -338,7 +338,7 @@ public class Pipeline {
                         + ") and MediaStore could not create " + file.getAbsolutePath(), fileError);
             }
             try {
-                OutputStream stream = resolver.openOutputStream(uri, "w");
+                OutputStream stream = resolver.openOutputStream(uri);
                 if (stream == null) throw new IOException("MediaStore returned no output stream");
                 return new OutputTarget(stream, resolver, uri, file);
             } catch (IOException e) {
