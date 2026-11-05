@@ -582,7 +582,7 @@ public class MainActivity extends Activity {
     // ---------- Manual: browse + progress ----------
     private static boolean isPhoto(File f) {
         String n = f.getName().toLowerCase();
-        return !n.startsWith(Pipeline.PREFIX) && (n.endsWith(".arw") || n.endsWith(".jpg") || n.endsWith(".jpeg"));
+        return !Pipeline.isOutputName(n) && (n.endsWith(".arw") || n.endsWith(".jpg") || n.endsWith(".jpeg"));
     }
 
     private List<File> listEntries() {
@@ -677,7 +677,7 @@ public class MainActivity extends Activity {
             public void onFinished(boolean cancelled, int failures, String lastError) {
                 if (cancelled) stage.setText("Cancelled");
                 else if (failures > 0) stage.setText("Failed: " + failures + " photo(s)\n" + lastError);
-                else stage.setText("Done - dark_ files saved next to the originals");
+                else stage.setText("Done - DRK files saved next to the originals");
                 cancel.setText("Back to start");
                 cancel.setFocusable(true);
                 cancel.setFocusableInTouchMode(true);

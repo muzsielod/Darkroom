@@ -29,12 +29,21 @@ public class Pipeline {
         void onStage(String stage, int percent);
         boolean isCancelled();
     }
-    public static final String PREFIX = "dark_";
+    public static final String PREFIX = "DRK";
 
+    // The camera card rejects long filenames, so outputs use 8.3 names such as DRK00123.JPG.
     public static File outputFor(File in) {
         String n = in.getName();
         int d = n.lastIndexOf('.');
-        return new File(in.getParentFile(), PREFIX + (d > 0 ? n.substring(0, d) : n) + ".jpg");
+        String stem = (d > 0 ? n.substring(0, d) : n).replaceAll("[^A-Za-z0-9_]", "");
+        if (stem.length() > 5) stem = stem.substring(stem.length() - 5);
+        while (stem.length() < 5) stem = "0" + stem;
+        return new File(in.getParentFile(), PREFIX + stem.toUpperCase() + ".JPG");
+    }
+
+    public static boolean isOutputName(String name) {
+        String n = name.toLowerCase();
+        return n.startsWith("dark_") || n.startsWith(PREFIX.toLowerCase());
     }
 
     public static void process(Context context, File in, File out, File scratchDir, FilmStock stock,
