@@ -34,7 +34,7 @@ target_compile_definitions(libraw PUBLIC LIBRAW_NOTHREADS LIBRAW_NO_IOSTREAMS_DA
 if(ANDROID AND CMAKE_SYSTEM_VERSION LESS 24)
     target_compile_definitions(libraw PRIVATE fseeko=fseek ftello=ftell)
 endif()
-target_compile_options(libraw PRIVATE -w)
+target_compile_options(libraw PRIVATE -w -include "${CMAKE_CURRENT_SOURCE_DIR}/compat.h")
 
 find_library(ZLIB_LIBRARY z REQUIRED)
 target_link_libraries(libraw PUBLIC ${ZLIB_LIBRARY})
