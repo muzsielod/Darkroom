@@ -10,10 +10,10 @@ android {
         versionName "0.2-phase2"
         ndk { abiFilters 'armeabi-v7a' }
         externalNativeBuild {
-            cmake { arguments "-DANDROID_PLATFORM=android-16" }
+            cmake { arguments "-DANDROID_PLATFORM=android-9", "-DANDROID_STL=c++_static" }
         }
     }
-    ndkVersion "25.2.9519653"
+    ndkVersion "16.1.4479499"
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     externalNativeBuild {
         cmake {

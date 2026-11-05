@@ -13,12 +13,14 @@ final class RawDecoder {
     private static final boolean AVAILABLE;
 
     static {
-        if (Build.VERSION.SDK_INT >= 16) {
+        boolean loaded;
+        try {
             System.loadLibrary("darkroom_raw");
-            AVAILABLE = true;
-        } else {
-            AVAILABLE = false;
+            loaded = true;
+        } catch (UnsatisfiedLinkError e) {
+            loaded = false;
         }
+        AVAILABLE = loaded;
     }
 
     private long handle;
