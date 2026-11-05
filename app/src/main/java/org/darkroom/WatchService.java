@@ -22,8 +22,8 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * Watches DCIM (and its sub-folders, e.g. 100MSDCF) for NEW raw files, then develops them
- * one at a time into dark_NAME.jpg in the same folder. Uses polling (robust on SD cards).
+ * Watches DCIM (and its sub-folders, e.g. 100MSDCF) for NEW JPEG files, then develops them
+ * one at a time into DRKxxxxx.JPG in the same folder. Uses polling (robust on SD cards).
  */
 public class WatchService extends Service {
     // Simple shared state for the UI (read once a second)
@@ -51,7 +51,7 @@ public class WatchService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
         running = true; stop = false; done = 0; percent = 0; last = "";
-        status = "Waiting for new RAW files";
+        status = "Waiting for new photos";
         if (Build.VERSION.SDK_INT >= 26) ForegroundHelper.start(this);
         scan(true); // everything already on the card is ignored
         h.postDelayed(poll, POLL_MS);
@@ -72,7 +72,7 @@ public class WatchService extends Service {
     private boolean wanted(String name) {
         String n = name.toLowerCase();
         if (Pipeline.isOutputName(n)) return false;
-        return (n.endsWith(".jpg") || n.endsWith(".jpeg"));
+        return n.endsWith(".jpg") || n.endsWith(".jpeg");
     }
 
     private void scan(boolean baseline) {
@@ -121,7 +121,7 @@ public class WatchService extends Service {
                     last = "Error on " + f.getName() + ": " + e.getMessage();
                 }
                 percent = 0;
-                status = "Waiting for new RAW files";
+                status = "Waiting for new photos";
             }
         } catch (InterruptedException e) { /* stopping */ }
     }

@@ -35,8 +35,6 @@ public class Prefs {
             .putInt("settingsVersion", 1).remove("denoise").remove("strength").commit();
     }
 
-    public static boolean jpeg(Context c) { return sp(c).getBoolean("jpeg", true); }
-    public static boolean halfRes(Context c) { return sp(c).getBoolean("halfres", true); }
-    public static void setHalfRes(Context c, boolean v) { sp(c).edit().putBoolean("halfres", v).commit(); }
-    public static void setJpeg(Context c, boolean v) { sp(c).edit().putBoolean("jpeg", v).commit(); }
+    public static boolean fullRes(Context c) { return sp(c).getBoolean("fullres", true); }
+    public static void setFullRes(Context c, boolean v) { sp(c).edit().putBoolean("fullres", v).commit(); }
 }

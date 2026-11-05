@@ -9,7 +9,7 @@
             android:textSize="20sp" android:paddingBottom="4dp"/>
         <TextView android:id="@+id/settings_instructions" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="13sp"
-            android:text="UP/DOWN select | LEFT/RIGHT adjust | CENTER toggle or start"
+            android:text="WHEEL / UP / DOWN select | CENTER edit a slider, toggle or press | WHEEL / LEFT / RIGHT change the value while editing | DELETE = back"
             android:paddingBottom="4dp"/>
         <TextView android:id="@+id/l0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
         <SeekBar android:id="@+id/s0" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -26,11 +26,14 @@
         <TextView android:id="@+id/l4" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
         <SeekBar android:id="@+id/s4" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:max="100" android:focusable="true" android:focusableInTouchMode="true"/>
-        <CheckBox android:id="@+id/jpeg" android:layout_width="match_parent"
+        <CheckBox android:id="@+id/fullres" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:focusable="true"
-            android:text="Also develop new JPEGs (for testing)"/>
+            android:text="Full resolution (off = half size, about 4x faster)"/>
         <Button android:id="@+id/start" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:focusable="true"
             android:text="Start watching"/>
+        <Button android:id="@+id/back" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:focusable="true"
+            android:text="Back"/>
     </LinearLayout>
 </ScrollView>

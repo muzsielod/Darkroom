@@ -6,18 +6,15 @@ package org.darkroom;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ContentResolver;
-import android.content.ContentValues;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
-import android.provider.MediaStore;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.Animation;
 import android.view.animation.TranslateAnimation;
@@ -32,28 +29,34 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
 /**
- * Flow: swipe / wheel to a film -> OK loads it and starts watching -> minimize (MENU) -> shoot RAW.
- * Down = options, up = pick existing files.
- * The WatchService develops each new RAW into dark_NAME.jpg. A manual mode is also available.
- * Navigation is focus-based (D-pad / dial / buttons); touch works too.
+ * Flow: wheel to a film -> OK loads it and starts watching -> minimize (MENU) -> shoot JPEG.
+ * Down = options, up = pick existing files. The WatchService develops each new JPEG into DRKxxxxx.JPG.
+ * Navigation is focus-based (D-pad / wheel / buttons); touch works too. The camera's Delete key
+ * (and Back) goes back one screen; on the home screen it asks Exit or Minimize.
  */
 public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
     private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
-        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.jpeg, R.id.start
+        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.fullres, R.id.start, R.id.back
     };
+    private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4 };
+    private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4 };
+    private static final String[] SLIDER_NAMES = {
+        "Highlight Tone (H-Tone, 50 neutral)",
+        "Shadow Tone (S-Tone, 50 neutral)",
+        "Grain Effect (0 off)",
+        "Sharpness & Noise Reduction (50 neutral; below = denoise, above = sharpen)",
+        "Halation (0 off)"
+    };
+    private static final int WHITE = 0xFFFFFFFF, ORANGE = 0xFFFFB52E, GREEN = 0xFF66FF66;
 
     private int screen = HOME;
     private File root, dir;
@@ -62,6 +65,9 @@ public class MainActivity extends Activity {
     private FilmStock stock;
     private DevelopSettings settings;
     private DevelopQueue queue;
+    private boolean editing; // a settings slider has been "entered" so left/right/wheel change its value
+    private List<File> browseEntries = new ArrayList<File>();
+    private boolean browseHasUp;
     private final Handler ui = new Handler();
     private final Runnable refresh = new Runnable() {
         public void run() { updateWatch(); ui.postDelayed(this, 1000); }
@@ -69,7 +75,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        root = Environment.getExternalStorageDirectory();
+        root = new File(Environment.getExternalStorageDirectory(), "DCIM");
         dir = root;
         stock = Prefs.stock(this);
         settings = Prefs.settings(this);
@@ -77,6 +83,11 @@ public class MainActivity extends Activity {
             requestPermissions(new String[] {
                 Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE }, 1);
         } else begin();
+    }
+
+    @Override protected void onDestroy() {
+        ui.removeCallbacks(refresh);
+        super.onDestroy();
     }
 
     private boolean hasStoragePermission() {
@@ -130,402 +141,183 @@ public class MainActivity extends Activity {
         findViewById(android.R.id.content).startAnimation(a);
     }
 
+    private void confirmExit() {
+        new AlertDialog.Builder(this)
+            .setTitle("Darkroom")
+            .setMessage("Exit the app or keep it running minimized?")
+            .setPositiveButton("Exit", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    stopService(new Intent(MainActivity.this, WatchService.class));
+                    finish();
+                }
+            })
+            .setNegativeButton("Minimize", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) { moveTaskToBack(true); }
+            })
+            .show();
+    }
+
+    private void goBack() {
+        switch (screen) {
+            case HOME: confirmExit(); break;
+            case SETTINGS: Prefs.save(this, settings); showHome(); break;
+            case WATCH: showHome(); break;
+            case BROWSE:
+                if (!dir.equals(root) && dir.getParentFile() != null) { dir = dir.getParentFile(); showBrowse(0); }
+                else showHome();
+                break;
+            case PROGRESS:
+                if (queue != null) queue.cancel();
+                else { selected.clear(); showHome(); }
+                break;
+        }
+    }
+
     // ---------- Optional settings ----------
     private void showSettings() {
         screen = SETTINGS;
+        editing = false;
         setContentView(R.layout.screen_settings);
-        ((TextView) findViewById(R.id.title)).setText(stock.name + " - optional settings");
-        bind(R.id.s0, R.id.l0, "Highlight Tone (H-Tone, 50 neutral)", settings.highlightTone, 0);
-        bind(R.id.s1, R.id.l1, "Shadow Tone (S-Tone, 50 neutral)", settings.shadowTone, 1);
-        bind(R.id.s2, R.id.l2, "Grain Effect (0 off)", settings.grain, 2);
-        bind(R.id.s3, R.id.l3,
-            "Sharpness & Noise Reduction (50 neutral; below = denoise, above = sharpen)",
-            settings.detail, 3);
-        bind(R.id.s4, R.id.l4, "Halation (0 off)", settings.halation, 4);
-        CheckBox cb = (CheckBox) findViewById(R.id.jpeg);
-        cb.setChecked(Prefs.jpeg(this));
+        ((TextView) findViewById(R.id.title)).setText(stock.name + " - options");
+        int[] values = { settings.highlightTone, settings.shadowTone, settings.grain, settings.detail,
+            settings.halation };
+        for (int i = 0; i < SLIDER_IDS.length; i++) bind(i, values[i]);
+        CheckBox cb = (CheckBox) findViewById(R.id.fullres);
+        cb.setChecked(Prefs.fullRes(this));
         cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setJpeg(MainActivity.this, v); }
+            public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setFullRes(MainActivity.this, v); }
         });
         findViewById(R.id.settings_instructions).setFocusable(false);
-        ((Button) findViewById(R.id.start)).setOnClickListener(new View.OnClickListener() {
+        findViewById(R.id.start).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { startWatching(); }
+        });
+        findViewById(R.id.back).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { goBack(); }
         });
         findViewById(R.id.s0).post(new Runnable() {
             public void run() { findViewById(R.id.s0).requestFocus(); }
         });
     }
 
-    private void bind(int seekId, int labelId, final String name, int value, final int which) {
-        final TextView label = (TextView) findViewById(labelId);
-        final SeekBar bar = (SeekBar) findViewById(seekId);
+    private void refreshSliderLabel(int i) {
+        SeekBar bar = (SeekBar) findViewById(SLIDER_IDS[i]);
+        TextView label = (TextView) findViewById(SLIDER_LABEL_IDS[i]);
+        boolean focused = bar.hasFocus();
+        label.setText(SLIDER_NAMES[i] + ": " + bar.getProgress() + (focused && editing ? "   < >" : ""));
+        label.setTextColor(focused ? (editing ? GREEN : ORANGE) : WHITE);
+    }
+
+    private void bind(final int which, int value) {
+        final SeekBar bar = (SeekBar) findViewById(SLIDER_IDS[which]);
         bar.setFocusable(true);
         bar.setFocusableInTouchMode(true);
-        label.setText(name + ": " + value);
         bar.setProgress(value);
         bar.setKeyProgressIncrement(5);
+        refreshSliderLabel(which);
         bar.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             public void onFocusChange(View v, boolean focused) {
-                label.setTextColor(focused ? 0xFFFFB52E : 0xFFFFFFFF);
+                if (!focused) editing = false;
+                refreshSliderLabel(which);
             }
         });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int v, boolean user) {
-                label.setText(name + ": " + v);
                 if (which == 0) settings.highlightTone = v;
                 else if (which == 1) settings.shadowTone = v;
                 else if (which == 2) settings.grain = v;
                 else if (which == 3) settings.detail = v;
                 else settings.halation = v;
+                refreshSliderLabel(which);
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
         });
     }
 
-    private void moveSettingFocus(int direction) {
+    private void moveFocus(int[] controls, int direction) {
         int current = 0;
-        for (int i = 0; i < SETTING_CONTROLS.length; i++) {
-            if (findViewById(SETTING_CONTROLS[i]).hasFocus()) { current = i; break; }
+        for (int i = 0; i < controls.length; i++) {
+            if (findViewById(controls[i]).hasFocus()) { current = i; break; }
         }
-        int next = (current + direction + SETTING_CONTROLS.length) % SETTING_CONTROLS.length;
-        findViewById(SETTING_CONTROLS[next]).requestFocus();
+        int next = (current + direction + controls.length) % controls.length;
+        editing = false;
+        findViewById(controls[next]).requestFocus();
     }
 
-    private boolean handleSettingDialKey(int keyCode) {
+    // ---------- Navigation (wheel, D-pad, trackball) ----------
+    private static boolean isBackKey(int k) {
+        return k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_DEL
+            || k == KeyEvent.KEYCODE_FORWARD_DEL || k == KeyEvent.KEYCODE_ESCAPE;
+    }
+
+    private static boolean isSelectKey(int k) {
+        return k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER;
+    }
+
+    /** Wheel rotation / left-right-style step: -1 previous, +1 next. */
+    private void wheel(int d) {
+        if (screen == BROWSE) browseStep(d);
+        else if (screen == WATCH) moveFocus(WATCH_CONTROLS, d);
+        else if (screen == SETTINGS) {
+            View f = getCurrentFocus();
+            if (editing && f instanceof SeekBar) {
+                SeekBar bar = (SeekBar) f;
+                bar.setProgress(bar.getProgress() + d * Math.max(1, bar.getKeyProgressIncrement()));
+            } else moveFocus(SETTING_CONTROLS, d);
+        }
+    }
+
+    @Override public boolean onTrackballEvent(MotionEvent e) {
+        if (screen != HOME && e.getAction() == MotionEvent.ACTION_MOVE) {
+            float d = Math.abs(e.getY()) > Math.abs(e.getX()) ? e.getY() : e.getX();
+            if (Math.abs(d) > 0.2f) { wheel(d > 0 ? 1 : -1); return true; }
+        }
+        return super.onTrackballEvent(e);
+    }
+
+    private boolean handleKey(int key) {
+        int step = 0;
+        if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_LEFT
+                || key == KeyEvent.KEYCODE_PAGE_UP) step = -1;
+        else if (key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_DPAD_RIGHT
+                || key == KeyEvent.KEYCODE_PAGE_DOWN) step = 1;
+        boolean vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN;
+
+        if (screen == PROGRESS) {
+            View button = findViewById(R.id.cancel);
+            if (button == null) return false;
+            if (isSelectKey(key)) return button.performClick();
+            if (step != 0) { button.requestFocus(); return true; }
+            return false;
+        }
+        if (step != 0) {
+            if (screen == SETTINGS && vertical) { moveFocus(SETTING_CONTROLS, step); return true; }
+            wheel(step);
+            return true;
+        }
+        if (!isSelectKey(key)) return false;
+        if (screen == BROWSE) { activateBrowseFocus(); return true; }
         View focused = getCurrentFocus();
-        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-            moveSettingFocus(keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
+        if (screen == SETTINGS && focused instanceof SeekBar) {
+            editing = !editing;
+            for (int i = 0; i < SLIDER_IDS.length; i++) refreshSliderLabel(i);
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            if (focused instanceof SeekBar) {
-                SeekBar bar = (SeekBar) focused;
-                int step = Math.max(1, bar.getKeyProgressIncrement());
-                bar.setProgress(bar.getProgress()
-                    + (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? step : -step));
-                return true;
-            }
-            return false;
-        }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            if (focused instanceof CheckBox) {
-                CheckBox checkBox = (CheckBox) focused;
-                checkBox.setChecked(!checkBox.isChecked());
-                return true;
-            }
-            if (focused instanceof Button) {
-                focused.performClick();
-                return true;
-            }
-        }
+        if (focused instanceof CheckBox) { ((CheckBox) focused).toggle(); return true; }
+        if (focused instanceof Button) { focused.performClick(); return true; }
         return false;
-    }
-
-    private void moveWatchFocus(int direction) {
-        int current = 0;
-        for (int i = 0; i < WATCH_CONTROLS.length; i++) {
-            if (findViewById(WATCH_CONTROLS[i]).hasFocus()) { current = i; break; }
-        }
-        int next = (current + direction + WATCH_CONTROLS.length) % WATCH_CONTROLS.length;
-        findViewById(WATCH_CONTROLS[next]).requestFocus();
-    }
-
-    private boolean handleWatchDialKey(int keyCode) {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-            moveWatchFocus(-1);
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            moveWatchFocus(1);
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            View focused = getCurrentFocus();
-            if (focused != null && focused.isClickable()) {
-                focused.performClick();
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean handleBrowseDialKey(int keyCode) {
-        ListView list = (ListView) findViewById(R.id.list);
-        View testWrite = findViewById(R.id.test_write);
-        View next = findViewById(R.id.next);
-        if (list == null || testWrite == null || next == null) return false;
-        if (next.hasFocus()) {
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                testWrite.requestFocus();
-                return true;
-            }
-            return false;
-        }
-        if (testWrite.hasFocus()) {
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                list.requestFocus();
-                if (list.getCount() > 0) list.setSelection(list.getCount() - 1);
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                next.requestFocus();
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-                testWrite.performClick();
-                return true;
-            }
-            return false;
-        }
-        if (!list.hasFocus()) {
-            list.requestFocus();
-            return false;
-        }
-        int count = list.getCount();
-        int position = list.getSelectedItemPosition();
-        if (position < 0) position = 0;
-        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (position == 0) return true;
-            list.setSelection(position - 1);
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-            if (position >= count - 1) {
-                testWrite.requestFocus();
-                return true;
-            }
-            list.setSelection(position + 1);
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-            if (!dir.equals(root)) { dir = dir.getParentFile(); showBrowse(0); }
-            else showHome();
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
-                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            if (position >= 0 && position < count) list.performItemClick(
-                    list.getChildAt(position - list.getFirstVisiblePosition()), position,
-                    list.getItemIdAtPosition(position));
-            return true;
-        }
-        return false;
-    }
-
-    private void testWriteAccess() {
-        String directResult = testDirectFileWrite();
-        String mediaStoreResult = testMediaStoreWrite();
-        String result = "Direct file API:\n" + directResult
-                + "\n\nMediaStore API:\n" + mediaStoreResult
-                + "\n\nFolder:\n" + dir.getAbsolutePath()
-                + "\n\nProbe:\n" + storageProbe();
-        new AlertDialog.Builder(this)
-                .setTitle("Storage test")
-                .setMessage(result)
-                .setPositiveButton("OK", null)
-                .show();
-    }
-
-    private String storageProbe() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("state=").append(Environment.getExternalStorageState());
-        sb.append("\nsdk=").append(Build.VERSION.SDK_INT);
-        sb.append("\nuid=").append(android.os.Process.myUid());
-        sb.append("\nREAD perm=").append(getPackageManager().checkPermission(
-                Manifest.permission.READ_EXTERNAL_STORAGE, getPackageName()) == PackageManager.PERMISSION_GRANTED);
-        sb.append("\nWRITE perm=").append(getPackageManager().checkPermission(
-                Manifest.permission.WRITE_EXTERNAL_STORAGE, getPackageName()) == PackageManager.PERMISSION_GRANTED);
-        File ext = Environment.getExternalStorageDirectory();
-        sb.append("\next=").append(ext).append(" w=").append(ext.canWrite());
-        sb.append("\nfolder exists=").append(dir.exists()).append(" r=").append(dir.canRead())
-                .append(" w=").append(dir.canWrite());
-        try {
-            android.os.StatFs fs = new android.os.StatFs(ext.getPath());
-            sb.append("\nfree MB=").append((long) fs.getAvailableBlocks() * fs.getBlockSize() / (1024 * 1024));
-        } catch (RuntimeException e) {
-            sb.append("\nstatfs failed: ").append(e.getMessage());
-        }
-        File ownExt = getExternalFilesDir(null);
-        sb.append("\nown ext dir=").append(ownExt).append(" w=").append(ownExt != null && ownExt.canWrite());
-        sb.append("\nown ext write=").append(tryWrite(ownExt));
-        sb.append("\ninternal write=").append(tryWrite(getFilesDir()));
-        sb.append("\nmounts:");
-        java.io.BufferedReader reader = null;
-        try {
-            reader = new java.io.BufferedReader(new java.io.FileReader("/proc/mounts"));
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.contains("sdcard") || line.contains("/mnt") || line.contains("DCIM")) {
-                    sb.append("\n").append(line);
-                }
-            }
-        } catch (IOException e) {
-            sb.append(" failed: ").append(e.getMessage());
-        } finally {
-            if (reader != null) {
-                try { reader.close(); } catch (IOException ignored) { }
-            }
-        }
-        return sb.toString();
-    }
-
-    private String tryWrite(File folder) {
-        if (folder == null) return "no folder";
-        File f = new File(folder, "darkroom-probe.tmp");
-        FileOutputStream out = null;
-        try {
-            out = new FileOutputStream(f);
-            out.write(1);
-            return "ok";
-        } catch (IOException e) {
-            return "failed: " + e.getMessage();
-        } finally {
-            if (out != null) {
-                try { out.close(); } catch (IOException ignored) { }
-            }
-            f.delete();
-        }
-    }
-
-    private String testDirectFileWrite() {
-        return "8.3 name (DRWT0001.TMP): " + directWriteNamed("DRWT0001.TMP")
-                + "\nLong name: " + directWriteNamed("darkroom-write-test-long.tmp");
-    }
-
-    private String directWriteNamed(String name) {
-        File testFile = null;
-        FileOutputStream output = null;
-        String result = "Write and delete succeeded";
-        try {
-            if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
-                throw new IOException("Storage is not mounted for writing");
-            }
-            if (!dir.isDirectory()) throw new IOException("Selected path is not a folder");
-            testFile = new File(dir, name);
-            if (!testFile.createNewFile()) throw new IOException("File already exists");
-            output = new FileOutputStream(testFile);
-            output.write(new byte[] { 'D', 'R', 'W', 'T' });
-            output.flush();
-            output.close();
-            output = null;
-            if (!testFile.delete()) {
-                throw new IOException("Write succeeded, but test file could not be deleted: "
-                        + testFile.getAbsolutePath());
-            }
-        } catch (IOException e) {
-            result = "Failed: " + e.getMessage();
-        } catch (SecurityException e) {
-            result = "Permission denied: " + e.getMessage();
-        } finally {
-            if (output != null) {
-                try {
-                    output.close();
-                } catch (IOException e) {
-                    result += "; close failed: " + e.getMessage();
-                }
-            }
-            if (testFile != null) {
-                try {
-                    if (testFile.exists() && !testFile.delete()) {
-                        result += "; could not delete test file: " + testFile.getAbsolutePath();
-                    }
-                } catch (SecurityException e) {
-                    result += "; permission denied deleting test file: " + e.getMessage();
-                }
-            }
-        }
-        return result;
-    }
-
-    private String testMediaStoreWrite() {
-        ContentResolver resolver = getContentResolver();
-        Uri uri = null;
-        OutputStream output = null;
-        File outputFile = new File(dir, "DRWT0002.JPG");
-        String result = "Write and delete succeeded";
-        try {
-            if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
-                throw new IOException("Storage is not mounted for writing");
-            }
-            Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
-            ByteArrayOutputStream encoded = new ByteArrayOutputStream();
-            try {
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 80, encoded)) {
-                    throw new IOException("Could not encode JPEG test image");
-                }
-            } finally {
-                bitmap.recycle();
-            }
-            byte[] jpeg = encoded.toByteArray();
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DATA, outputFile.getAbsolutePath());
-            values.put(MediaStore.Images.Media.TITLE, outputFile.getName());
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, outputFile.getName());
-            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-            uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-            if (uri == null) throw new IOException("MediaStore insert returned no URI");
-            output = resolver.openOutputStream(uri);
-            if (output == null) throw new IOException("MediaStore returned no output stream");
-            output.write(jpeg);
-            output.flush();
-            output.close();
-            output = null;
-            if (!outputFile.isFile() || outputFile.length() != jpeg.length) {
-                throw new IOException("MediaStore stream closed but expected file was not created: "
-                        + outputFile.getAbsolutePath());
-            }
-        } catch (IOException e) {
-            result = "Failed: " + e.getMessage();
-        } catch (RuntimeException e) {
-            result = "Failed: " + e.getClass().getSimpleName() + ": " + e.getMessage();
-        } finally {
-            if (output != null) {
-                try {
-                    output.close();
-                } catch (IOException e) {
-                    result += "; stream close failed: " + e.getMessage();
-                }
-            }
-            if (uri != null) {
-                try {
-                    if (resolver.delete(uri, null, null) <= 0) {
-                        result += "; could not delete MediaStore row " + uri;
-                    }
-                } catch (RuntimeException e) {
-                    result += "; MediaStore delete failed: " + e.getMessage();
-                }
-            }
-            if (outputFile.exists()) {
-                try {
-                    if (!outputFile.delete()) result += "; could not remove test file " + outputFile.getAbsolutePath();
-                } catch (SecurityException e) {
-                    result += "; permission denied removing test file: " + e.getMessage();
-                }
-            }
-        }
-        return result;
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
-        if (screen == SETTINGS && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleSettingDialKey(key)) return true;
-        if (screen == WATCH && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleWatchDialKey(key)) return true;
-        if (screen == BROWSE && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleBrowseDialKey(key)) return true;
-        if (screen == PROGRESS && event.getAction() == KeyEvent.ACTION_DOWN) {
-            if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
-                View button = findViewById(R.id.cancel);
-                if (button != null && queue == null) return button.performClick();
-            }
-            if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
-                View button = findViewById(R.id.cancel);
-                if (button != null && queue == null) {
-                    button.requestFocus();
-                    return true;
-                }
+        if (isBackKey(key)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) goBack();
+            return true;
+        }
+        if (screen != HOME && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (handleKey(key)) return true;
+            if (event.getRepeatCount() == 0 && key != KeyEvent.KEYCODE_MENU) {
+                Toast.makeText(this, "Key " + key, Toast.LENGTH_SHORT).show();
             }
         }
         return super.dispatchKeyEvent(event);
@@ -599,45 +391,42 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    private void showBrowse(int position) {
+    private void showBrowse(final int position) {
         screen = BROWSE;
         setContentView(R.layout.screen_browse);
-        ((TextView) findViewById(R.id.path)).setText(dir.getAbsolutePath() + "   (" + selected.size() + " selected)");
-        final List<File> entries = listEntries();
-        final boolean hasUp = !dir.equals(root);
+        String shown = dir.equals(root) ? "DCIM"
+            : "DCIM" + dir.getAbsolutePath().substring(root.getAbsolutePath().length());
+        ((TextView) findViewById(R.id.path)).setText(shown + "   (" + selected.size() + " selected)");
+        browseEntries = listEntries();
+        browseHasUp = !dir.equals(root);
         List<String> labels = new ArrayList<String>();
-        if (hasUp) labels.add("[ .. ]");
-        for (File f : entries) {
+        if (browseHasUp) labels.add("[ .. ]");
+        for (File f : browseEntries) {
             if (f.isDirectory()) labels.add("[DIR] " + f.getName());
             else labels.add((selected.contains(f) ? "[x] " : "[ ] ") + f.getName());
         }
-        ListView list = (ListView) findViewById(R.id.list);
+        final ListView list = (ListView) findViewById(R.id.list);
         list.setAdapter(new ArrayAdapter<String>(this, R.layout.row, labels));
-        list.setSelection(position);
         list.setFocusable(true);
         list.setFocusableInTouchMode(true);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
-                activateBrowseItem(entries, hasUp, pos);
-            }
+            public void onItemClick(AdapterView<?> p, View v, int pos, long id) { activateBrowseItem(pos); }
         });
         Button next = (Button) findViewById(R.id.next);
-        Button testWrite = (Button) findViewById(R.id.test_write);
-        testWrite.setFocusable(true);
-        testWrite.setFocusableInTouchMode(true);
-        testWrite.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { testWriteAccess(); }
-        });
-        list.setNextFocusDownId(R.id.test_write);
-        testWrite.setNextFocusDownId(R.id.next);
-        testWrite.setNextFocusUpId(R.id.list);
+        Button back = (Button) findViewById(R.id.back);
+        for (Button b : new Button[] { next, back }) {
+            b.setFocusable(true);
+            b.setFocusableInTouchMode(true);
+        }
         next.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
                 else showProgress();
             }
         });
-        next.setNextFocusUpId(R.id.test_write);
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { goBack(); }
+        });
         list.post(new Runnable() {
             public void run() {
                 list.requestFocus();
@@ -646,11 +435,42 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void activateBrowseItem(List<File> entries, boolean hasUp, int position) {
-        if (hasUp && position == 0) { dir = dir.getParentFile(); showBrowse(0); return; }
-        int index = position - (hasUp ? 1 : 0);
-        if (index < 0 || index >= entries.size()) return;
-        File f = entries.get(index);
+    /** One step through the file list, then the "Develop selected" and "Back" buttons, wrapping around. */
+    private void browseStep(int d) {
+        ListView list = (ListView) findViewById(R.id.list);
+        View next = findViewById(R.id.next), back = findViewById(R.id.back);
+        if (list == null) return;
+        int count = list.getCount();
+        if (next.hasFocus()) {
+            if (d < 0) { list.requestFocus(); if (count > 0) list.setSelection(count - 1); }
+            else back.requestFocus();
+            return;
+        }
+        if (back.hasFocus()) {
+            if (d < 0) next.requestFocus();
+            else { list.requestFocus(); if (count > 0) list.setSelection(0); }
+            return;
+        }
+        if (!list.hasFocus()) list.requestFocus();
+        int p = Math.max(0, list.getSelectedItemPosition()) + d;
+        if (p < 0) back.requestFocus();
+        else if (p >= count) next.requestFocus();
+        else list.setSelection(p);
+    }
+
+    private void activateBrowseFocus() {
+        ListView list = (ListView) findViewById(R.id.list);
+        View focused = getCurrentFocus();
+        if (focused instanceof Button) { focused.performClick(); return; }
+        int p = list.getSelectedItemPosition();
+        if (p >= 0 && p < list.getCount()) activateBrowseItem(p);
+    }
+
+    private void activateBrowseItem(int position) {
+        if (browseHasUp && position == 0) { dir = dir.getParentFile(); showBrowse(0); return; }
+        int index = position - (browseHasUp ? 1 : 0);
+        if (index < 0 || index >= browseEntries.size()) return;
+        File f = browseEntries.get(index);
         if (f.isDirectory()) { dir = f; showBrowse(0); }
         else {
             if (selected.contains(f)) selected.remove(f); else selected.add(f);
@@ -692,41 +512,5 @@ public class MainActivity extends Activity {
             }
         });
         queue.start();
-    }
-
-    // ---------- Keys ----------
-    @Override public boolean onKeyDown(int keyCode, KeyEvent e) {
-        if (keyCode == KeyEvent.KEYCODE_MENU) {
-            if (screen == HOME) { startWatching(); moveTaskToBack(true); return true; }
-            if (screen == SETTINGS) { startWatching(); moveTaskToBack(true); return true; }
-            if (screen == WATCH) { findViewById(R.id.minimize).requestFocus(); return true; }
-        }
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (screen == WATCH) moveTaskToBack(true); // service keeps running
-            else if (screen == SETTINGS) showHome();
-            else if (screen == BROWSE) {
-                if (!dir.equals(root)) { dir = dir.getParentFile(); showBrowse(0); } else showHome();
-            }
-            else if (screen == PROGRESS) { if (queue != null) queue.cancel(); else showHome(); }
-            else return super.onKeyDown(keyCode, e);
-            return true;
-        }
-        return super.onKeyDown(keyCode, e);
-    }
-
-    @Override protected void onPause() {
-        ui.removeCallbacks(refresh);
-        Prefs.save(this, settings);
-        super.onPause();
-    }
-
-    @Override protected void onResume() {
-        super.onResume();
-        if (screen == WATCH) ui.post(refresh);
-    }
-
-    @Override protected void onDestroy() {
-        if (queue != null) queue.cancel(); // manual job only; the watch service keeps running
-        super.onDestroy();
     }
 }

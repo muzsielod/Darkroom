@@ -10,12 +10,6 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Install Android native build tools
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libncurses5
-          sdkmanager "ndk;16.1.4479499" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v3
         with: { gradle-version: '7.5.1' }
       - name: Build

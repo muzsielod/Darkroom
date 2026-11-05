@@ -22,7 +22,7 @@ public class FilmLook {
     private final int[] spat, wl, wc;
     private short[] lumH, cbH, crH, cbT, crT, cbF, crF;
     private final int[] xa, xb, xw;
-    private int[] glow;
+    private int[] glow, lumBuf;
     private int gw, gh;
     private int[] gx1, gx2, gwx; // per-column glow sampling tables
 
@@ -174,6 +174,16 @@ public class FilmLook {
      */
     public void process(int[] in, int w, int inRows, int topRows, int rows, int[] out, int y0) {
         if (rh > 0) chromaDenoise(in, w, inRows);
+        int[] lumIn = null;
+        if (sharpAmt > 0) { // luminance of every input pixel, computed once instead of four times per pixel
+            int n = w * inRows;
+            if (lumBuf == null || lumBuf.length < n) lumBuf = new int[n];
+            lumIn = lumBuf;
+            for (int i = 0; i < n; i++) {
+                int p = in[i];
+                lumIn[i] = (77 * (p >> 16 & 255) + 151 * (p >> 8 & 255) + 28 * (p & 255)) >> 8;
+            }
+        }
         for (int j = 0; j < rows; j++) {
             int ri = j + topRows, gy = y0 + j;
             int hwC = (w + 1) >> 1, hrC = (inRows + 1) >> 1;
@@ -216,14 +226,8 @@ public class FilmLook {
 
                 int lum = (77 * r + 151 * g + 28 * b) >> 8;
                 if (sharpAmt > 0) {
-                    int above = in[Math.max(0, ri - 1) * w + x];
-                    int below = in[Math.min(inRows - 1, ri + 1) * w + x];
-                    int left = in[ri * w + Math.max(0, x - 1)];
-                    int right = in[ri * w + Math.min(w - 1, x + 1)];
-                    int blur = ((77 * (above >> 16 & 255) + 151 * (above >> 8 & 255) + 28 * (above & 255))
-                            + (77 * (below >> 16 & 255) + 151 * (below >> 8 & 255) + 28 * (below & 255))
-                            + (77 * (left >> 16 & 255) + 151 * (left >> 8 & 255) + 28 * (left & 255))
-                            + (77 * (right >> 16 & 255) + 151 * (right >> 8 & 255) + 28 * (right & 255))) >> 10;
+                    int blur = (lumIn[Math.max(0, ri - 1) * w + x] + lumIn[Math.min(inRows - 1, ri + 1) * w + x]
+                            + lumIn[ri * w + Math.max(0, x - 1)] + lumIn[ri * w + Math.min(w - 1, x + 1)]) >> 2;
                     int delta = (lum - blur) * sharpAmt / 100;
                     r = clamp(r + delta); g = clamp(g + delta); b = clamp(b + delta);
                 }

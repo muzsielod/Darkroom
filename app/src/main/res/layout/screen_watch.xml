@@ -5,7 +5,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Watching for new RAW photos" android:textSize="20sp"/>
+            android:text="Watching for new photos" android:textSize="20sp"/>
         <TextView android:id="@+id/stock" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="16sp"/>
         <TextView android:id="@+id/status" android:layout_width="match_parent"
@@ -15,7 +15,7 @@
         <TextView android:id="@+id/summary" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="14sp"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="13sp" android:text="Use the camera dial or arrow keys to choose an action. Output: dark_NAME.jpg next to each RAW."/>
+            android:textSize="13sp" android:text="Use the camera dial or arrow keys to choose an action. Output: DRKxxxxx.JPG next to each JPEG. DELETE = back."/>
         <Button android:id="@+id/minimize" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="Minimize"/>
         <Button android:id="@+id/stop" android:layout_width="match_parent"
