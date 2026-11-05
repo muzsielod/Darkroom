@@ -389,6 +389,11 @@ public class MainActivity extends Activity {
     }
 
     private String testDirectFileWrite() {
+        return "8.3 name (DRWT0001.TMP): " + directWriteNamed("DRWT0001.TMP")
+                + "\nLong name: " + directWriteNamed("darkroom-write-test-long.tmp");
+    }
+
+    private String directWriteNamed(String name) {
         File testFile = null;
         FileOutputStream output = null;
         String result = "Write and delete succeeded";
@@ -397,7 +402,8 @@ public class MainActivity extends Activity {
                 throw new IOException("Storage is not mounted for writing");
             }
             if (!dir.isDirectory()) throw new IOException("Selected path is not a folder");
-            testFile = File.createTempFile("darkroom-write-test-", ".tmp", dir);
+            testFile = new File(dir, name);
+            if (!testFile.createNewFile()) throw new IOException("File already exists");
             output = new FileOutputStream(testFile);
             output.write(new byte[] { 'D', 'R', 'W', 'T' });
             output.flush();
@@ -436,7 +442,7 @@ public class MainActivity extends Activity {
         ContentResolver resolver = getContentResolver();
         Uri uri = null;
         OutputStream output = null;
-        File outputFile = new File(dir, "darkroom-write-test-" + System.currentTimeMillis() + ".jpg");
+        File outputFile = new File(dir, "DRWT0002.JPG");
         String result = "Write and delete succeeded";
         try {
             if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
