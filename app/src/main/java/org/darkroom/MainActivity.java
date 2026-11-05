@@ -10,6 +10,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,6 +32,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -372,26 +374,36 @@ public class MainActivity extends Activity {
         ContentResolver resolver = getContentResolver();
         Uri uri = null;
         OutputStream output = null;
-        File outputFile = new File(dir, "darkroom-write-test-" + System.currentTimeMillis() + ".tmp");
+        File outputFile = new File(dir, "darkroom-write-test-" + System.currentTimeMillis() + ".jpg");
         String result = "Write and delete succeeded";
         try {
             if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
                 throw new IOException("Storage is not mounted for writing");
             }
+            Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+            try {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 80, encoded)) {
+                    throw new IOException("Could not encode JPEG test image");
+                }
+            } finally {
+                bitmap.recycle();
+            }
+            byte[] jpeg = encoded.toByteArray();
             ContentValues values = new ContentValues();
             values.put(MediaStore.Images.Media.DATA, outputFile.getAbsolutePath());
             values.put(MediaStore.Images.Media.TITLE, outputFile.getName());
             values.put(MediaStore.Images.Media.DISPLAY_NAME, outputFile.getName());
-            values.put(MediaStore.Images.Media.MIME_TYPE, "application/octet-stream");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
             if (uri == null) throw new IOException("MediaStore insert returned no URI");
             output = resolver.openOutputStream(uri);
             if (output == null) throw new IOException("MediaStore returned no output stream");
-            output.write(new byte[] { 'D', 'R', 'W', 'T' });
+            output.write(jpeg);
             output.flush();
             output.close();
             output = null;
-            if (!outputFile.isFile() || outputFile.length() != 4) {
+            if (!outputFile.isFile() || outputFile.length() != jpeg.length) {
                 throw new IOException("MediaStore stream closed but expected file was not created: "
                         + outputFile.getAbsolutePath());
             }

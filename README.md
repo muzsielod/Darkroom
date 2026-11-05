@@ -36,8 +36,9 @@ file, without staging another copy. If Android's direct file API cannot create t
 also tries the Android MediaStore provider at the same final path. Incomplete output is removed on
 failure. Temporary files use storage, not RAM or swap.
 In the existing-photo browser, navigate to the photo folder and choose **Test write access here**
-to test direct file creation and the MediaStore output fallback independently. Both tests create,
-write, and remove a tiny file without processing an image.
+to test direct file creation and the MediaStore output fallback independently. The direct test writes
+a tiny temporary file; the MediaStore test writes a valid 1x1 JPEG with `image/jpeg` metadata. Both
+remove their output without processing a RAW image.
 Use the dial or arrow
 keys to focus Minimize, Stop watching, or Exit app; press centre/Enter to activate. Exit app stops
 the watcher as well as closing the screen. Files already on the card at start are ignored.
