@@ -5,12 +5,17 @@ package org.darkroom;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.provider.MediaStore;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.Animation;
@@ -27,6 +32,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -63,14 +71,29 @@ public class MainActivity extends Activity {
         dir = root;
         stock = Prefs.stock(this);
         settings = Prefs.settings(this);
-        if (Build.VERSION.SDK_INT >= 23
-                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= 23 && !hasStoragePermission()) {
             requestPermissions(new String[] {
                 Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE }, 1);
         } else begin();
     }
 
-    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) { begin(); }
+    private boolean hasStoragePermission() {
+        return Build.VERSION.SDK_INT < 23
+                || (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != 1) return;
+        if (!hasStoragePermission()) {
+            Toast.makeText(this, "Storage permission is required to develop photos in DCIM",
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        begin();
+    }
 
     private void begin() { if (WatchService.running) showWatch(); else showHome(); }
 
@@ -225,11 +248,206 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private boolean handleBrowseDialKey(int keyCode) {
+        ListView list = (ListView) findViewById(R.id.list);
+        View testWrite = findViewById(R.id.test_write);
+        View next = findViewById(R.id.next);
+        if (list == null || testWrite == null || next == null) return false;
+        if (next.hasFocus()) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                testWrite.requestFocus();
+                return true;
+            }
+            return false;
+        }
+        if (testWrite.hasFocus()) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                list.requestFocus();
+                if (list.getCount() > 0) list.setSelection(list.getCount() - 1);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                next.requestFocus();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                testWrite.performClick();
+                return true;
+            }
+            return false;
+        }
+        if (!list.hasFocus()) {
+            list.requestFocus();
+            return false;
+        }
+        int count = list.getCount();
+        int position = list.getSelectedItemPosition();
+        if (position < 0) position = 0;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            if (position == 0) return true;
+            list.setSelection(position - 1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (position >= count - 1) {
+                testWrite.requestFocus();
+                return true;
+            }
+            list.setSelection(position + 1);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+            if (!dir.equals(root)) { dir = dir.getParentFile(); showBrowse(0); }
+            else showHome();
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (position >= 0 && position < count) list.performItemClick(
+                    list.getChildAt(position - list.getFirstVisiblePosition()), position,
+                    list.getItemIdAtPosition(position));
+            return true;
+        }
+        return false;
+    }
+
+    private void testWriteAccess() {
+        String directResult = testDirectFileWrite();
+        String mediaStoreResult = testMediaStoreWrite();
+        String result = "Direct file API:\n" + directResult
+                + "\n\nMediaStore API:\n" + mediaStoreResult
+                + "\n\nFolder:\n" + dir.getAbsolutePath();
+        new AlertDialog.Builder(this)
+                .setTitle("Storage test")
+                .setMessage(result)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private String testDirectFileWrite() {
+        File testFile = null;
+        FileOutputStream output = null;
+        String result = "Write and delete succeeded";
+        try {
+            if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
+                throw new IOException("Storage is not mounted for writing");
+            }
+            if (!dir.isDirectory()) throw new IOException("Selected path is not a folder");
+            testFile = File.createTempFile("darkroom-write-test-", ".tmp", dir);
+            output = new FileOutputStream(testFile);
+            output.write(new byte[] { 'D', 'R', 'W', 'T' });
+            output.flush();
+            output.close();
+            output = null;
+            if (!testFile.delete()) {
+                throw new IOException("Write succeeded, but test file could not be deleted: "
+                        + testFile.getAbsolutePath());
+            }
+        } catch (IOException e) {
+            result = "Failed: " + e.getMessage();
+        } catch (SecurityException e) {
+            result = "Permission denied: " + e.getMessage();
+        } finally {
+            if (output != null) {
+                try {
+                    output.close();
+                } catch (IOException e) {
+                    result += "; close failed: " + e.getMessage();
+                }
+            }
+            if (testFile != null) {
+                try {
+                    if (testFile.exists() && !testFile.delete()) {
+                        result += "; could not delete test file: " + testFile.getAbsolutePath();
+                    }
+                } catch (SecurityException e) {
+                    result += "; permission denied deleting test file: " + e.getMessage();
+                }
+            }
+        }
+        return result;
+    }
+
+    private String testMediaStoreWrite() {
+        ContentResolver resolver = getContentResolver();
+        Uri uri = null;
+        OutputStream output = null;
+        File outputFile = new File(dir, "darkroom-write-test-" + System.currentTimeMillis() + ".tmp");
+        String result = "Write and delete succeeded";
+        try {
+            if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
+                throw new IOException("Storage is not mounted for writing");
+            }
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DATA, outputFile.getAbsolutePath());
+            values.put(MediaStore.Images.Media.TITLE, outputFile.getName());
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, outputFile.getName());
+            values.put(MediaStore.Images.Media.MIME_TYPE, "application/octet-stream");
+            uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IOException("MediaStore insert returned no URI");
+            output = resolver.openOutputStream(uri);
+            if (output == null) throw new IOException("MediaStore returned no output stream");
+            output.write(new byte[] { 'D', 'R', 'W', 'T' });
+            output.flush();
+            output.close();
+            output = null;
+            if (!outputFile.isFile() || outputFile.length() != 4) {
+                throw new IOException("MediaStore stream closed but expected file was not created: "
+                        + outputFile.getAbsolutePath());
+            }
+        } catch (IOException e) {
+            result = "Failed: " + e.getMessage();
+        } catch (RuntimeException e) {
+            result = "Failed: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+        } finally {
+            if (output != null) {
+                try {
+                    output.close();
+                } catch (IOException e) {
+                    result += "; stream close failed: " + e.getMessage();
+                }
+            }
+            if (uri != null) {
+                try {
+                    if (resolver.delete(uri, null, null) <= 0) {
+                        result += "; could not delete MediaStore row " + uri;
+                    }
+                } catch (RuntimeException e) {
+                    result += "; MediaStore delete failed: " + e.getMessage();
+                }
+            }
+            if (outputFile.exists()) {
+                try {
+                    if (!outputFile.delete()) result += "; could not remove test file " + outputFile.getAbsolutePath();
+                } catch (SecurityException e) {
+                    result += "; permission denied removing test file: " + e.getMessage();
+                }
+            }
+        }
+        return result;
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
         if (screen == SETTINGS && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleSettingDialKey(event.getKeyCode())) return true;
+                && handleSettingDialKey(key)) return true;
         if (screen == WATCH && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleWatchDialKey(event.getKeyCode())) return true;
+                && handleWatchDialKey(key)) return true;
+        if (screen == BROWSE && event.getAction() == KeyEvent.ACTION_DOWN
+                && handleBrowseDialKey(key)) return true;
+        if (screen == PROGRESS && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
+                View button = findViewById(R.id.cancel);
+                if (button != null && queue == null) return button.performClick();
+            }
+            if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                View button = findViewById(R.id.cancel);
+                if (button != null && queue == null) {
+                    button.requestFocus();
+                    return true;
+                }
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
@@ -316,23 +534,48 @@ public class MainActivity extends Activity {
         ListView list = (ListView) findViewById(R.id.list);
         list.setAdapter(new ArrayAdapter<String>(this, R.layout.row, labels));
         list.setSelection(position);
+        list.setFocusable(true);
+        list.setFocusableInTouchMode(true);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
-                if (hasUp && pos == 0) { dir = dir.getParentFile(); showBrowse(0); return; }
-                File f = entries.get(hasUp ? pos - 1 : pos);
-                if (f.isDirectory()) { dir = f; showBrowse(0); }
-                else {
-                    if (selected.contains(f)) selected.remove(f); else selected.add(f);
-                    showBrowse(pos);
-                }
+                activateBrowseItem(entries, hasUp, pos);
             }
         });
-        ((Button) findViewById(R.id.next)).setOnClickListener(new View.OnClickListener() {
+        Button next = (Button) findViewById(R.id.next);
+        Button testWrite = (Button) findViewById(R.id.test_write);
+        testWrite.setFocusable(true);
+        testWrite.setFocusableInTouchMode(true);
+        testWrite.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { testWriteAccess(); }
+        });
+        list.setNextFocusDownId(R.id.test_write);
+        testWrite.setNextFocusDownId(R.id.next);
+        testWrite.setNextFocusUpId(R.id.list);
+        next.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
                 else showProgress();
             }
         });
+        next.setNextFocusUpId(R.id.test_write);
+        list.post(new Runnable() {
+            public void run() {
+                list.requestFocus();
+                if (list.getCount() > 0) list.setSelection(Math.max(0, Math.min(position, list.getCount() - 1)));
+            }
+        });
+    }
+
+    private void activateBrowseItem(List<File> entries, boolean hasUp, int position) {
+        if (hasUp && position == 0) { dir = dir.getParentFile(); showBrowse(0); return; }
+        int index = position - (hasUp ? 1 : 0);
+        if (index < 0 || index >= entries.size()) return;
+        File f = entries.get(index);
+        if (f.isDirectory()) { dir = f; showBrowse(0); }
+        else {
+            if (selected.contains(f)) selected.remove(f); else selected.add(f);
+            showBrowse(position);
+        }
     }
 
     private void showProgress() {
@@ -343,7 +586,7 @@ public class MainActivity extends Activity {
         final TextView overall = (TextView) findViewById(R.id.overall);
         final ProgressBar bar = (ProgressBar) findViewById(R.id.bar);
         final Button cancel = (Button) findViewById(R.id.cancel);
-        queue = new DevelopQueue(new ArrayList<File>(selected), getExternalCacheDir(),
+        queue = new DevelopQueue(this, new ArrayList<File>(selected), getExternalCacheDir(),
             stock, settings, new DevelopQueue.Listener() {
             public void onProgress(int i, int n, String name, String st, int pct) {
                 file.setText(name);
@@ -351,9 +594,14 @@ public class MainActivity extends Activity {
                 bar.setProgress(pct);
                 overall.setText("Photo " + (i + 1) + " of " + n);
             }
-            public void onFinished(boolean cancelled) {
-                stage.setText(cancelled ? "Cancelled" : "Done - dark_ files saved next to the originals");
+            public void onFinished(boolean cancelled, int failures, String lastError) {
+                if (cancelled) stage.setText("Cancelled");
+                else if (failures > 0) stage.setText("Failed: " + failures + " photo(s)\n" + lastError);
+                else stage.setText("Done - dark_ files saved next to the originals");
                 cancel.setText("Back to start");
+                cancel.setFocusable(true);
+                cancel.setFocusableInTouchMode(true);
+                cancel.requestFocus();
                 queue = null;
             }
         });

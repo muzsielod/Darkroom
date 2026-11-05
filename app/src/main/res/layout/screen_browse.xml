@@ -4,5 +4,7 @@
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Develop existing photos" android:textSize="20sp"/>
     <TextView android:id="@+id/path" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp"/>
     <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+    <Button android:id="@+id/test_write" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Test write access here"/>
     <Button android:id="@+id/next" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Develop selected"/>
 </LinearLayout>
