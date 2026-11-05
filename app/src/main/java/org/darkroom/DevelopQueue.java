@@ -3,6 +3,7 @@
  * Licensed under the GNU General Public License version 2 only. See LICENSE. */
 package org.darkroom;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import java.io.File;
@@ -17,6 +18,7 @@ public class DevelopQueue extends Thread {
     }
 
     private final List<File> files;
+    private final Context context;
     private final File scratchDir;
     private final FilmStock stock;
     private final DevelopSettings settings;
@@ -24,8 +26,9 @@ public class DevelopQueue extends Thread {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled;
 
-    public DevelopQueue(List<File> files, File scratchDir, FilmStock stock,
+    public DevelopQueue(Context context, List<File> files, File scratchDir, FilmStock stock,
             DevelopSettings settings, Listener l) {
+        this.context = context.getApplicationContext();
         this.files = files; this.scratchDir = scratchDir;
         this.stock = stock; this.settings = settings; this.listener = l;
     }
@@ -41,7 +44,7 @@ public class DevelopQueue extends Thread {
                 final int idx = i;
                 final File f = files.get(i);
                 try {
-                    Pipeline.process(f, Pipeline.outputFor(f), scratchDir, stock, settings,
+                    Pipeline.process(context, f, Pipeline.outputFor(f), scratchDir, stock, settings,
                         new Pipeline.Progress() {
                         public void onStage(final String stage, final int pct) {
                             ui.post(new Runnable() { public void run() {

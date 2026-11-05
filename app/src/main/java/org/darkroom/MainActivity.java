@@ -288,12 +288,26 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
         if (screen == SETTINGS && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleSettingDialKey(event.getKeyCode())) return true;
+                && handleSettingDialKey(key)) return true;
         if (screen == WATCH && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleWatchDialKey(event.getKeyCode())) return true;
+                && handleWatchDialKey(key)) return true;
         if (screen == BROWSE && event.getAction() == KeyEvent.ACTION_DOWN
-                && handleBrowseDialKey(event.getKeyCode())) return true;
+                && handleBrowseDialKey(key)) return true;
+        if (screen == PROGRESS && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
+                View button = findViewById(R.id.cancel);
+                if (button != null && queue == null) return button.performClick();
+            }
+            if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                View button = findViewById(R.id.cancel);
+                if (button != null && queue == null) {
+                    button.requestFocus();
+                    return true;
+                }
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
@@ -422,7 +436,7 @@ public class MainActivity extends Activity {
         final TextView overall = (TextView) findViewById(R.id.overall);
         final ProgressBar bar = (ProgressBar) findViewById(R.id.bar);
         final Button cancel = (Button) findViewById(R.id.cancel);
-        queue = new DevelopQueue(new ArrayList<File>(selected), getExternalCacheDir(),
+        queue = new DevelopQueue(this, new ArrayList<File>(selected), getExternalCacheDir(),
             stock, settings, new DevelopQueue.Listener() {
             public void onProgress(int i, int n, String name, String st, int pct) {
                 file.setText(name);
@@ -435,6 +449,9 @@ public class MainActivity extends Activity {
                 else if (failures > 0) stage.setText("Failed: " + failures + " photo(s)\n" + lastError);
                 else stage.setText("Done - dark_ files saved next to the originals");
                 cancel.setText("Back to start");
+                cancel.setFocusable(true);
+                cancel.setFocusableInTouchMode(true);
+                cancel.requestFocus();
                 queue = null;
             }
         });

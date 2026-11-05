@@ -3,11 +3,16 @@
  * Licensed under the GNU General Public License version 2 only. See LICENSE. */
 package org.darkroom;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
+import android.net.Uri;
 import android.graphics.Rect;
 import android.os.Environment;
+import android.provider.MediaStore;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -32,7 +37,7 @@ public class Pipeline {
         return new File(in.getParentFile(), PREFIX + (d > 0 ? n.substring(0, d) : n) + ".jpg");
     }
 
-    public static void process(File in, File out, File scratchDir, FilmStock stock,
+    public static void process(Context context, File in, File out, File scratchDir, FilmStock stock,
             DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
         if (scratchDir != null) ensureScratchDirectory(scratchDir);
@@ -43,22 +48,22 @@ public class Pipeline {
         long[] jpegRange = raw && (!rawDecoderAvailable || needsGlow) ? findJpeg(in) : null;
         if (raw && !rawDecoderAvailable) {
             p.onStage("Using embedded JPEG preview (RAW decode needs Android 4.1+)", 2);
-            developEmbeddedPreview(in, jpegRange, out, scratchDir, stock, s, p,
+            developEmbeddedPreview(context, in, jpegRange, out, scratchDir, stock, s, p,
                     out.getName().hashCode());
         } else if (raw) {
-            develop(in, needsGlow ? jpegRange : null, out, scratchDir, stock, s, p,
+            develop(context, in, needsGlow ? jpegRange : null, out, scratchDir, stock, s, p,
                     out.getName().hashCode());
         } else {
-            develop(in, out, scratchDir, stock, s, p, out.getName().hashCode());
+            develop(context, in, out, scratchDir, stock, s, p, out.getName().hashCode());
         }
     }
 
-    private static void develop(File src, File out, File scratchDir, FilmStock st,
+    private static void develop(Context context, File src, File out, File scratchDir, FilmStock st,
             DevelopSettings s, Progress p, int seed)
             throws IOException, InterruptedException {
         BitmapRegionDecoder dec = BitmapRegionDecoder.newInstance(src.getAbsolutePath(), false);
         try {
-            developRows(src, null, null, out, scratchDir, st, s, p, seed, new PixelSource() {
+            developRows(context, src, null, null, out, scratchDir, st, s, p, seed, new PixelSource() {
                 public int width() { return dec.getWidth(); }
                 public int height() { return dec.getHeight(); }
                 public void readRows(int top, int rows, int[] pixels) throws IOException {
@@ -80,7 +85,7 @@ public class Pipeline {
         }
     }
 
-    private static void developEmbeddedPreview(File raw, long[] jpegRange, File out, File scratchDir,
+    private static void developEmbeddedPreview(Context context, File raw, long[] jpegRange, File out, File scratchDir,
             FilmStock st, DevelopSettings s, Progress p, int seed)
             throws IOException, InterruptedException {
         InputStream input = new EmbeddedJpegInputStream(raw, jpegRange[0], jpegRange[1]);
@@ -91,7 +96,7 @@ public class Pipeline {
             input.close();
         }
         try {
-            developRows(null, raw, jpegRange, out, scratchDir, st, s, p, seed, new PixelSource() {
+            developRows(context, null, raw, jpegRange, out, scratchDir, st, s, p, seed, new PixelSource() {
                 public int width() { return dec.getWidth(); }
                 public int height() { return dec.getHeight(); }
                 public void readRows(int top, int rows, int[] pixels) throws IOException {
@@ -113,12 +118,12 @@ public class Pipeline {
         }
     }
 
-    private static void develop(File raw, long[] jpegRange, File out, File scratchDir, FilmStock st,
+    private static void develop(Context context, File raw, long[] jpegRange, File out, File scratchDir, FilmStock st,
             DevelopSettings s, Progress p, int seed) throws IOException, InterruptedException {
         final RawDecoder decoder = new RawDecoder(raw, p);
         try {
             decoder.develop(p);
-            developRows(null, jpegRange == null ? null : raw, jpegRange, out, scratchDir,
+            developRows(context, null, jpegRange == null ? null : raw, jpegRange, out, scratchDir,
                     st, s, p, seed, new PixelSource() {
                 public int width() { return decoder.getWidth(); }
                 public int height() { return decoder.getHeight(); }
@@ -137,7 +142,7 @@ public class Pipeline {
         void readRows(int top, int rows, int[] pixels) throws IOException;
     }
 
-    private static void developRows(File glowFile, File glowRaw, long[] glowRange, File out,
+    private static void developRows(Context context, File glowFile, File glowRaw, long[] glowRange, File out,
             File scratchDir, FilmStock st, DevelopSettings s, Progress p, int seed, PixelSource source)
             throws IOException, InterruptedException {
         boolean directOutput = scratchDir == null;
@@ -150,6 +155,7 @@ public class Pipeline {
             }
         }
         OutputStream fo = null;
+        OutputTarget target = null;
         boolean complete = false;
         try {
             int W = source.width(), H = source.height();
@@ -175,7 +181,8 @@ public class Pipeline {
                 }
             }
 
-            fo = new BufferedOutputStream(new FileOutputStream(tmp), 1 << 16);
+            target = openOutput(context, tmp);
+            fo = new BufferedOutputStream(target.stream, 1 << 16);
             JpegWriter jw = new JpegWriter(fo, W, H, 92);
             int stripRows = Math.max(8, Math.min(64, 250000 / W)) & ~1; // must stay even
             int[] inBuf = null, outBuf = null;
@@ -204,7 +211,8 @@ public class Pipeline {
             jw.finish();
             fo.close();
             fo = null;
-            if (!directOutput) copyOutput(tmp, out);
+            if (!directOutput) copyOutput(context, tmp, out);
+            target.complete = true;
             p.onStage("Saving", 100);
             complete = true;
         } catch (IOException e) {
@@ -222,6 +230,7 @@ public class Pipeline {
             if (fo != null) { try { fo.close(); } catch (IOException e) { /* ignore */ } }
             if (!directOutput) tmp.delete();
             else if (!complete) out.delete();
+            if (target != null) target.cleanup();
         }
     }
 
@@ -256,27 +265,96 @@ public class Pipeline {
                 + ", " + free / (1024 * 1024) + " MiB free): " + cause.getMessage(), cause);
     }
 
-    private static void copyOutput(File staged, File out) throws IOException {
+    private static void copyOutput(Context context, File staged, File out) throws IOException {
         File parent = out.getParentFile();
         if (parent == null || !parent.isDirectory()) {
             throw new IOException("Output folder is unavailable: " + parent);
         }
         InputStream in = new BufferedInputStream(new FileInputStream(staged), 1 << 16);
+        OutputTarget target = null;
         OutputStream output = null;
-        boolean opened = false;
         try {
-            output = new BufferedOutputStream(new FileOutputStream(out), 1 << 16);
-            opened = true;
+            target = openOutput(context, out);
+            output = new BufferedOutputStream(target.stream, 1 << 16);
             byte[] buf = new byte[1 << 16];
             int n;
             while ((n = in.read(buf)) != -1) output.write(buf, 0, n);
             output.flush();
+            output.close();
+            output = null;
+            target.complete = true;
         } catch (IOException e) {
-            String detail = e.getMessage();
-            if (opened && out.exists() && !out.delete()) detail += "; partial output could not be removed";
-            throw new IOException("Could not write output " + out.getAbsolutePath() + ": " + detail, e);
+            throw new IOException("Could not write output " + out.getAbsolutePath()
+                    + ": " + e.getMessage(), e);
         } finally {
-            try { in.close(); } finally { if (output != null) output.close(); }
+            try {
+                in.close();
+            } finally {
+                try {
+                    if (output != null) output.close();
+                } finally {
+                    if (target != null) target.cleanup();
+                }
+            }
+        }
+    }
+
+    private static final class OutputTarget {
+        final OutputStream stream;
+        final ContentResolver resolver;
+        final Uri uri;
+        final File file;
+        boolean complete;
+
+        OutputTarget(OutputStream stream, ContentResolver resolver, Uri uri, File file) {
+            this.stream = stream;
+            this.resolver = resolver;
+            this.uri = uri;
+            this.file = file;
+        }
+
+        void cleanup() {
+            if (!complete) {
+                if (uri != null) resolver.delete(uri, null, null);
+                if (file.exists()) file.delete();
+            }
+        }
+    }
+
+    private static OutputTarget openOutput(Context context, File file) throws IOException {
+        try {
+            return new OutputTarget(new FileOutputStream(file), null, null, file);
+        } catch (IOException fileError) {
+            if (context == null) throw fileError;
+            ContentResolver resolver = context.getContentResolver();
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DATA, file.getAbsolutePath());
+            values.put(MediaStore.Images.Media.TITLE, file.getName());
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, file.getName());
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) {
+                throw new IOException("File output failed (" + fileError.getMessage()
+                        + ") and MediaStore could not create " + file.getAbsolutePath(), fileError);
+            }
+            try {
+                OutputStream stream = resolver.openOutputStream(uri, "w");
+                if (stream == null) throw new IOException("MediaStore returned no output stream");
+                return new OutputTarget(stream, resolver, uri, file);
+            } catch (IOException e) {
+                resolver.delete(uri, null, null);
+                throw new IOException("File output failed (" + fileError.getMessage()
+                        + ") and MediaStore could not write " + file.getAbsolutePath()
+                        + ": " + e.getMessage(), e);
+            } catch (RuntimeException e) {
+                resolver.delete(uri, null, null);
+                throw new IOException("File output failed (" + fileError.getMessage()
+                        + ") and MediaStore could not write " + file.getAbsolutePath()
+                        + ": " + e.getMessage(), e);
+            }
+        } catch (RuntimeException e) {
+            throw new IOException("Could not open output " + file.getAbsolutePath()
+                    + " through File or MediaStore: " + e.getMessage(), e);
         }
     }
 
