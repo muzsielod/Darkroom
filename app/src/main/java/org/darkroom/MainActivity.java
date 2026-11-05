@@ -124,8 +124,8 @@ public class MainActivity extends Activity {
         if (k != 0) return k;
         switch (e.getScanCode()) {
             case 595: return KeyEvent.KEYCODE_DEL;
-            case 528: case 530: case 532: return KeyEvent.KEYCODE_DPAD_RIGHT;
-            case 529: case 531: case 533: return KeyEvent.KEYCODE_DPAD_LEFT;
+            case 635: return KeyEvent.KEYCODE_DPAD_RIGHT;
+            case 634: return KeyEvent.KEYCODE_DPAD_LEFT;
         }
         return 0;
     }
