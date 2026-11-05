@@ -116,9 +116,24 @@ public class MainActivity extends Activity {
         return 0;
     }
 
+    private CameraBackView homeView;
+
+    /** Sony cameras report Delete and the dials as keyCode 0, distinguished only by scan code. */
+    private static int effectiveKey(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k != 0) return k;
+        switch (e.getScanCode()) {
+            case 595: return KeyEvent.KEYCODE_DEL;
+            case 528: case 530: case 532: return KeyEvent.KEYCODE_DPAD_RIGHT;
+            case 529: case 531: case 533: return KeyEvent.KEYCODE_DPAD_LEFT;
+        }
+        return 0;
+    }
+
     private void showHome() {
         screen = HOME;
-        CameraBackView v = new CameraBackView(this);
+        final CameraBackView v = new CameraBackView(this);
+        homeView = v;
         v.setStocks(stocks, indexOfStock());
         v.setListener(new CameraBackView.Listener() {
             public void onIndexChanged(int i) {
@@ -309,20 +324,29 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        int key = event.getKeyCode();
+        int key = effectiveKey(event);
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (isBackKey(key)) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) goBack();
+            if (down && event.getRepeatCount() == 0) goBack();
             return true;
         }
-        if (screen != HOME && event.getAction() == KeyEvent.ACTION_DOWN) {
-            if (handleKey(key)) return true;
-            if (event.getRepeatCount() == 0 && key != KeyEvent.KEYCODE_MENU) {
-                Toast.makeText(this, "Key " + key, Toast.LENGTH_SHORT).show();
+        if (screen == HOME) {
+            if (key != 0 && event.getKeyCode() == 0 && homeView != null) {
+                if (down) homeView.onKeyDown(key, event);
+                return true;
             }
+        } else if (down) {
+            if (handleKey(key)) return true;
+        }
+        if (down && key == 0 && event.getRepeatCount() == 0) {
+            Toast.makeText(this, "Key 0 scan " + event.getScanCode(), Toast.LENGTH_SHORT).show();
+            return true;
+        }
+        if (screen != HOME && down && event.getRepeatCount() == 0 && key != KeyEvent.KEYCODE_MENU) {
+            Toast.makeText(this, "Key " + key + " scan " + event.getScanCode(), Toast.LENGTH_SHORT).show();
         }
         return super.dispatchKeyEvent(event);
     }
-
     private void startWatching() {
         Prefs.save(this, settings);
         Intent i = new Intent(this, WatchService.class);
