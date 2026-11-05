@@ -1,0 +1,14 @@
+# Kodak T-Max 400 inspired: black and white, clean, very fine grain, crisp contrast.
+order=2
+name=T-Max 400
+description=Black and white, fine grain, crisp contrast
+logo=T
+accent=D4D4D4
+bw=true
+contrast=1.16
+black=0.015
+white=0.99
+sat=0
+grain=0.40
+grainSize=1
+halation=0.10

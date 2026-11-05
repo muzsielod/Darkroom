@@ -3,8 +3,18 @@
  * Licensed under the GNU General Public License version 2 only. See LICENSE. */
 package org.darkroom;
 
+import android.content.Context;
+import android.os.Environment;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Properties;
 
 /**
  * A film look: tone curve, colour response, grain and halation parameters.
@@ -20,6 +30,7 @@ public class FilmStock {
     public double grain = 0.4;       // 0..1 base strength
     public int grainSize = 1;        // grain cell in pixels (at ~3MP working size)
     public double halation = 0.3;    // 0..1 base strength
+    public int order = 100;          // position in the film carousel
     public String logo;              // short text shown in the logo badge (1-3 characters)
     public int accent = 0xFFC8A04A;  // colour of the film box card
 
@@ -28,30 +39,68 @@ public class FilmStock {
         this.logo = name.length() > 0 ? name.substring(name.length() - 1).toUpperCase() : "?";
     }
 
-    public static List<FilmStock> defaults() {
+    private static List<FilmStock> cache;
+
+    /**
+     * All films, loaded from assets/films/*.film and, so rolls can be added without recompiling,
+     * from the Darkroom/films folder on the card. Sorted by "order", then name.
+     */
+    public static synchronized List<FilmStock> all(Context c) {
+        if (cache != null) return cache;
         List<FilmStock> l = new ArrayList<FilmStock>();
-
-        FilmStock a = new FilmStock("a", "Stock A", "Warm, soft contrast, lifted blacks");
-        a.contrast = 0.92; a.black = 0.04; a.white = 0.97; a.sat = 0.92;
-        a.gammaR = 0.95; a.gammaB = 1.08;
-        a.shadowG = 0.005; a.shadowB = 0.012; a.highR = 0.015; a.highG = 0.008; a.highB = -0.01;
-        a.grain = 0.35; a.grainSize = 1; a.halation = 0.35;
-        a.accent = 0xFFE0A030;
-        l.add(a);
-
-        FilmStock b = new FilmStock("b", "Stock B", "Cool, punchy colour, teal shadows");
-        b.contrast = 1.18; b.black = 0.02; b.sat = 1.15;
-        b.gammaR = 1.04; b.gammaG = 0.98; b.gammaB = 0.96;
-        b.shadowR = -0.01; b.shadowG = 0.01; b.shadowB = 0.025; b.highG = 0.01;
-        b.grain = 0.45; b.grainSize = 1; b.halation = 0.2;
-        b.accent = 0xFF2F86B0;
-        l.add(b);
-
-        FilmStock c = new FilmStock("c", "Stock C", "Black & white, contrasty, heavy grain");
-        c.bw = true; c.contrast = 1.25; c.black = 0.03; c.white = 0.98; c.sat = 0;
-        c.grain = 0.8; c.grainSize = 2; c.halation = 0.3;
-        c.accent = 0xFFB9B9B9;
-        l.add(c);
+        try {
+            String[] names = c.getAssets().list("films");
+            for (int i = 0; names != null && i < names.length; i++) {
+                if (!names[i].endsWith(".film")) continue;
+                InputStream in = c.getAssets().open("films/" + names[i]);
+                try { add(l, names[i], in); } finally { in.close(); }
+            }
+        } catch (IOException e) { /* fall through to the fallback below */ }
+        try {
+            File[] files = new File(Environment.getExternalStorageDirectory(), "Darkroom/films").listFiles();
+            for (int i = 0; files != null && i < files.length; i++) {
+                if (!files[i].getName().endsWith(".film")) continue;
+                InputStream in = new FileInputStream(files[i]);
+                try { add(l, files[i].getName(), in); } finally { in.close(); }
+            }
+        } catch (Exception e) { /* optional folder, ignore */ }
+        if (l.isEmpty()) l.add(new FilmStock("neutral", "Neutral", "No film look"));
+        Collections.sort(l, new Comparator<FilmStock>() {
+            public int compare(FilmStock a, FilmStock b) {
+                return a.order != b.order ? (a.order < b.order ? -1 : 1) : a.name.compareTo(b.name);
+            }
+        });
+        cache = l;
         return l;
+    }
+
+    private static void add(List<FilmStock> l, String file, InputStream in) {
+        try {
+            Properties p = new Properties();
+            p.load(in);
+            String id = file.substring(0, file.length() - 5);
+            for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) l.remove(i--); // card files override built-ins
+            String name = p.getProperty("name", id).trim();
+            FilmStock s = new FilmStock(id, name, p.getProperty("description", "").trim());
+            s.order = (int) num(p, "order", 100);
+            s.contrast = num(p, "contrast", s.contrast); s.black = num(p, "black", s.black);
+            s.white = num(p, "white", s.white); s.sat = num(p, "sat", s.sat);
+            s.gammaR = num(p, "gammaR", 1); s.gammaG = num(p, "gammaG", 1); s.gammaB = num(p, "gammaB", 1);
+            s.shadowR = num(p, "shadowR", 0); s.shadowG = num(p, "shadowG", 0); s.shadowB = num(p, "shadowB", 0);
+            s.highR = num(p, "highR", 0); s.highG = num(p, "highG", 0); s.highB = num(p, "highB", 0);
+            s.bw = "true".equalsIgnoreCase(p.getProperty("bw", "false").trim());
+            s.grain = num(p, "grain", s.grain); s.grainSize = (int) num(p, "grainSize", s.grainSize);
+            s.halation = num(p, "halation", s.halation);
+            String logo = p.getProperty("logo");
+            if (logo != null && logo.trim().length() > 0) s.logo = logo.trim();
+            String accent = p.getProperty("accent");
+            if (accent != null) s.accent = 0xFF000000 | (int) Long.parseLong(accent.trim(), 16);
+            l.add(s);
+        } catch (Exception e) { /* skip a broken film file */ }
+    }
+
+    private static double num(Properties p, String key, double def) {
+        String v = p.getProperty(key);
+        return v == null ? def : Double.parseDouble(v.trim());
     }
 }

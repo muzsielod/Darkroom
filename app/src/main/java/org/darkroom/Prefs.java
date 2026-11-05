@@ -11,9 +11,9 @@ public class Prefs {
     private static SharedPreferences sp(Context c) { return c.getSharedPreferences("darkroom", Context.MODE_PRIVATE); }
 
     public static FilmStock stock(Context c) {
-        String id = sp(c).getString("stock", "a");
-        for (FilmStock s : FilmStock.defaults()) if (s.id.equals(id)) return s;
-        return FilmStock.defaults().get(0);
+        String id = sp(c).getString("stock", "gold200");
+        for (FilmStock s : FilmStock.all(c)) if (s.id.equals(id)) return s;
+        return FilmStock.all(c).get(0);
     }
     public static void setStock(Context c, String id) { sp(c).edit().putString("stock", id).commit(); }
 

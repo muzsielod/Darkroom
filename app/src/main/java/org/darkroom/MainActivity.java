@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     private int screen = HOME;
     private File root, dir;
     private final List<File> selected = new ArrayList<File>();
-    private final List<FilmStock> stocks = FilmStock.defaults();
+    private List<FilmStock> stocks;
     private FilmStock stock;
     private DevelopSettings settings;
     private DevelopQueue queue;
@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         root = new File(Environment.getExternalStorageDirectory(), "DCIM");
         dir = root;
+        stocks = FilmStock.all(this);
         stock = Prefs.stock(this);
         settings = Prefs.settings(this);
         if (Build.VERSION.SDK_INT >= 23 && !hasStoragePermission()) {
