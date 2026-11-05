@@ -36,5 +36,7 @@ public class Prefs {
     }
 
     public static boolean jpeg(Context c) { return sp(c).getBoolean("jpeg", false); }
+    public static boolean halfRes(Context c) { return sp(c).getBoolean("halfres", true); }
+    public static void setHalfRes(Context c, boolean v) { sp(c).edit().putBoolean("halfres", v).commit(); }
     public static void setJpeg(Context c, boolean v) { sp(c).edit().putBoolean("jpeg", v).commit(); }
 }

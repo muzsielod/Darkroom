@@ -29,8 +29,9 @@ final class RawDecoder {
         return AVAILABLE;
     }
 
-    RawDecoder(File file, Pipeline.Progress progress) throws IOException, InterruptedException {
-        handle = nativeOpen(file.getAbsolutePath(), progress);
+    RawDecoder(File file, boolean halfSize, Pipeline.Progress progress)
+            throws IOException, InterruptedException {
+        handle = nativeOpen(file.getAbsolutePath(), progress, halfSize);
         if (handle == 0) throw new IOException("Could not open RAW file");
     }
 
@@ -57,7 +58,7 @@ final class RawDecoder {
         }
     }
 
-    private static native long nativeOpen(String path, Pipeline.Progress progress)
+    private static native long nativeOpen(String path, Pipeline.Progress progress, boolean halfSize)
             throws IOException, InterruptedException;
     private static native int nativeGetWidth(long handle);
     private static native int nativeGetHeight(long handle);

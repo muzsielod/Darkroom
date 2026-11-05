@@ -79,7 +79,8 @@ bool initializeProgress(JNIEnv *env, jobject callback, ProgressData *data) {
 } // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_org_darkroom_RawDecoder_nativeOpen(JNIEnv *env, jclass, jstring path, jobject callback) {
+Java_org_darkroom_RawDecoder_nativeOpen(JNIEnv *env, jclass, jstring path, jobject callback,
+        jboolean halfSize) {
     if (path == NULL || callback == NULL) {
         throwException(env, "java/io/IOException", "Missing RAW decoder input");
         return 0;
@@ -110,6 +111,7 @@ Java_org_darkroom_RawDecoder_nativeOpen(JNIEnv *env, jclass, jstring path, jobje
         context->decoder.imgdata.params.output_bps = 8;
         context->decoder.imgdata.params.user_qual = 0;
         context->decoder.imgdata.params.user_flip = 1;
+        context->decoder.imgdata.params.half_size = halfSize == JNI_TRUE ? 1 : 0;
         result = context->decoder.unpack();
     }
 

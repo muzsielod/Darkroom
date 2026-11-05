@@ -129,7 +129,7 @@ public class Pipeline {
 
     private static void develop(Context context, File raw, long[] jpegRange, File out, File scratchDir, FilmStock st,
             DevelopSettings s, Progress p, int seed) throws IOException, InterruptedException {
-        final RawDecoder decoder = new RawDecoder(raw, p);
+        final RawDecoder decoder = new RawDecoder(raw, Prefs.halfRes(context), p);
         try {
             decoder.develop(p);
             developRows(context, null, jpegRange == null ? null : raw, jpegRange, out, scratchDir,
