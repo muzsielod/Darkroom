@@ -318,12 +318,74 @@ public class MainActivity extends Activity {
         String mediaStoreResult = testMediaStoreWrite();
         String result = "Direct file API:\n" + directResult
                 + "\n\nMediaStore API:\n" + mediaStoreResult
-                + "\n\nFolder:\n" + dir.getAbsolutePath();
+                + "\n\nFolder:\n" + dir.getAbsolutePath()
+                + "\n\nProbe:\n" + storageProbe();
         new AlertDialog.Builder(this)
                 .setTitle("Storage test")
                 .setMessage(result)
                 .setPositiveButton("OK", null)
                 .show();
+    }
+
+    private String storageProbe() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("state=").append(Environment.getExternalStorageState());
+        sb.append("\nsdk=").append(Build.VERSION.SDK_INT);
+        sb.append("\nuid=").append(android.os.Process.myUid());
+        sb.append("\nREAD perm=").append(getPackageManager().checkPermission(
+                Manifest.permission.READ_EXTERNAL_STORAGE, getPackageName()) == PackageManager.PERMISSION_GRANTED);
+        sb.append("\nWRITE perm=").append(getPackageManager().checkPermission(
+                Manifest.permission.WRITE_EXTERNAL_STORAGE, getPackageName()) == PackageManager.PERMISSION_GRANTED);
+        File ext = Environment.getExternalStorageDirectory();
+        sb.append("\next=").append(ext).append(" w=").append(ext.canWrite());
+        sb.append("\nfolder exists=").append(dir.exists()).append(" r=").append(dir.canRead())
+                .append(" w=").append(dir.canWrite());
+        try {
+            android.os.StatFs fs = new android.os.StatFs(ext.getPath());
+            sb.append("\nfree MB=").append((long) fs.getAvailableBlocks() * fs.getBlockSize() / (1024 * 1024));
+        } catch (RuntimeException e) {
+            sb.append("\nstatfs failed: ").append(e.getMessage());
+        }
+        File ownExt = getExternalFilesDir(null);
+        sb.append("\nown ext dir=").append(ownExt).append(" w=").append(ownExt != null && ownExt.canWrite());
+        sb.append("\nown ext write=").append(tryWrite(ownExt));
+        sb.append("\ninternal write=").append(tryWrite(getFilesDir()));
+        sb.append("\nmounts:");
+        java.io.BufferedReader reader = null;
+        try {
+            reader = new java.io.BufferedReader(new java.io.FileReader("/proc/mounts"));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.contains("sdcard") || line.contains("/mnt") || line.contains("DCIM")) {
+                    sb.append("\n").append(line);
+                }
+            }
+        } catch (IOException e) {
+            sb.append(" failed: ").append(e.getMessage());
+        } finally {
+            if (reader != null) {
+                try { reader.close(); } catch (IOException ignored) { }
+            }
+        }
+        return sb.toString();
+    }
+
+    private String tryWrite(File folder) {
+        if (folder == null) return "no folder";
+        File f = new File(folder, "darkroom-probe.tmp");
+        FileOutputStream out = null;
+        try {
+            out = new FileOutputStream(f);
+            out.write(1);
+            return "ok";
+        } catch (IOException e) {
+            return "failed: " + e.getMessage();
+        } finally {
+            if (out != null) {
+                try { out.close(); } catch (IOException ignored) { }
+            }
+            f.delete();
+        }
     }
 
     private String testDirectFileWrite() {
