@@ -8,7 +8,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -110,9 +109,6 @@ public class CameraBackView extends View {
                 d.setColor(rnd.nextBoolean() ? 0xFF2B2B2B : 0xFF111111);
                 c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h, rad, d);
             }
-            d.setShader(new RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.75f,
-                new int[] { 0x00000000, 0x00000000, 0xCC000000 }, new float[] { 0f, 0.45f, 1f }, Shader.TileMode.CLAMP));
-            c.drawRect(0, 0, w, h, d);
         } catch (OutOfMemoryError e) { leather = null; }
     }
 

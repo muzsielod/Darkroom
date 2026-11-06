@@ -13,7 +13,7 @@ is not applied yet.
 
 ## Use
 The home screen looks like the back of a film camera: a film-box card with the logo in the middle and the
-name on a label strip below. Every film in `FilmStock.defaults()` is one slide, in an endless loop.
+name on a label strip below. Each loaded film is one slide, in an endless loop.
 
 | Navigation wheel (camera) | Touch (phone/tablet) | Action |
 |---|---|---|
@@ -52,6 +52,44 @@ While watching, including when minimized and idle, Darkroom requests a partial C
 Stop watching or exit the app to release it and conserve battery. The screen may still turn off,
 and camera-specific power saving may override Android's wake lock. Manual development holds a
 wake lock only while processing.
+
+## Custom films
+The app loads built-in `.film` files and also looks for files ending in lowercase `.film` in
+`Darkroom/films` under the external-storage root. For example, copy a text file named
+`myfilm.film` into that folder using a computer or card reader. The file name before `.film`
+is the film ID; a card file with the same ID as a built-in replaces it. The built-in IDs are
+`gold200`, `tmax400`, and `portra400`.
+
+For example:
+
+```properties
+name=My Film
+description=Warm and soft
+logo=M
+accent=E0A030
+order=10
+contrast=0.95
+black=0.03
+white=0.98
+sat=1.05
+gammaR=0.96
+gammaG=1.00
+gammaB=1.06
+grain=0.35
+grainSize=1
+halation=0.30
+```
+
+`contrast` and `sat` control contrast and saturation (1 is neutral), `black` and `white`
+set the output tone range, and channel gamma values below 1 brighten that channel.
+`grain` and `halation` set the stock's base effect strengths; the app's sliders adjust
+them. Set `bw=true` for black and white. The files are read when the app process starts
+and cached: restart the camera after changing files to ensure they reload. Invalid files
+may be skipped without an on-screen error.
+
+Custom films on this Sony camera have not yet been verified. In particular, its card interface
+has rejected some long filenames; the required four-character `.film` extension and folder
+access need testing. Do not remove the built-in films while experimenting.
 
 ## Build
 Open this repository root in Android Studio, or build with JDK 17 and Gradle 7.5.1:
