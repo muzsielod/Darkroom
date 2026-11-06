@@ -22,6 +22,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 public class Pipeline {
     public interface Progress {
@@ -46,8 +49,28 @@ public class Pipeline {
         return n.startsWith("dark_") || n.startsWith(PREFIX.toLowerCase());
     }
 
+    /** Pick a fresh 8.3 name, preserving any earlier complete or interrupted output. */
+    public static File unusedOutputFor(File in) throws IOException {
+        File parent = in.getParentFile();
+        String[] files = parent == null ? null : parent.list();
+        if (files == null) {
+            throw new IOException("Cannot read photo folder: " + parent);
+        }
+        Set<String> names = new HashSet<String>();
+        for (String file : files) names.add(file.toUpperCase(Locale.US));
+        File preferred = outputFor(in);
+        if (!names.contains(preferred.getName().toUpperCase(Locale.US))) return preferred;
+        for (int i = 1; i <= 99999; i++) {
+            String n = Integer.toString(i);
+            while (n.length() < 5) n = "0" + n;
+            File candidate = new File(parent, PREFIX + n + ".JPG");
+            if (!names.contains(candidate.getName())) return candidate;
+        }
+        throw new IOException("No free DRK output name in " + parent);
+    }
+
     /** Develops a JPEG into the film look. Full resolution unless the user chose half resolution. */
-    public static void process(Context context, File in, File out, File scratchDir, FilmStock stock,
+    public static synchronized void process(Context context, File in, File out, File scratchDir, FilmStock stock,
             DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
         if (scratchDir != null) ensureScratchDirectory(scratchDir);

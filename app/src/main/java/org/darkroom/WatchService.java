@@ -35,7 +35,7 @@ public class WatchService extends Service {
     public static volatile String last = "";
     public static volatile String lastError = "";
     public static volatile String info = "";
-    public static volatile int done, percent;
+    public static volatile int done, percent, pendingCount;
 
     private static final long POLL_MS = 3000;
     private static final long DCIM_WARNING_DELAY_MS = 30000;
@@ -45,6 +45,8 @@ public class WatchService extends Service {
     private final Handler h = new Handler();
     private final BlockingQueue<File> queue = new LinkedBlockingQueue<File>();
     private final Set<String> seen = new HashSet<String>();
+    private final Set<String> pending = new HashSet<String>();
+    private final Set<String> queued = new HashSet<String>();
     private final Set<String> unreadableFolders = new HashSet<String>();
     private final Map<String, Long> sizes = new HashMap<String, Long>();
     private final Object wakeGuard = new Object();
@@ -53,6 +55,7 @@ public class WatchService extends Service {
     private long dcimUnreadableSince = -1;
     private volatile boolean stop;
     private Thread worker;
+    private PendingPhotos journal;
 
     private final Runnable poll = new Runnable() {
         public void run() {
@@ -70,6 +73,16 @@ public class WatchService extends Service {
         wakeLock.acquire();
         status = "Waiting for new photos";
         if (Build.VERSION.SDK_INT >= 26) ForegroundHelper.start(this);
+        journal = new PendingPhotos(this);
+        try {
+            pending.addAll(journal.all());
+            pendingCount = pending.size();
+        } catch (RuntimeException e) {
+            Log.e("Darkroom", "Cannot read pending photo journal", e);
+            lastError = "Cannot read pending photo journal: " + e.getMessage();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         scan(true); // everything already on the card is ignored
         h.postDelayed(poll, POLL_MS);
         worker = new Thread(new Runnable() { public void run() { work(); } });
@@ -107,8 +120,22 @@ public class WatchService extends Service {
             for (File f : files) {
                 if (!f.isFile() || !wanted(f.getName())) continue;
                 String path = f.getAbsolutePath();
-                if (seen.contains(path)) continue;
-                if (baseline) { seen.add(path); continue; }
+                synchronized (wakeGuard) {
+                    if (stop) continue;
+                    if (seen.contains(path) || queued.contains(path)) continue;
+                    if (baseline && !pending.contains(path)) { seen.add(path); continue; }
+                    if (!pending.contains(path)) {
+                        try {
+                            journal.add(path);
+                            pending.add(path);
+                            pendingCount = pending.size();
+                        } catch (RuntimeException e) {
+                            Log.e("Darkroom", "Cannot save pending photo " + path, e);
+                            lastError = "Cannot save pending photo " + f.getName() + ": " + e.getMessage();
+                            continue;
+                        }
+                    }
+                }
                 long len = f.length();
                 if (len <= 0) continue;
                 observed.add(path);
@@ -119,6 +146,7 @@ public class WatchService extends Service {
                     if (prev != null && prev.longValue() == len) { // size stable = camera finished writing
                         seen.add(path);
                         sizes.remove(path);
+                        queued.add(path);
                         outstanding++;
                         queue.add(f);
                     } else sizes.put(path, Long.valueOf(len));
@@ -157,17 +185,27 @@ public class WatchService extends Service {
                 try {
                     for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
                         try {
-                            Pipeline.process(this, f, Pipeline.outputFor(f), getExternalCacheDir(),
-                                Prefs.stock(this), Prefs.settings(this),
-                                new Pipeline.Progress() {
-                                    public void onStage(String stage, int pct) {
-                                        status = "Developing " + f.getName() + " - " + stage;
-                                        percent = pct;
-                                    }
-                                    public boolean isCancelled() { return stop; }
-                                });
+                            File output;
+                            synchronized (Pipeline.class) {
+                                if (stop) throw new InterruptedException("Watching stopped");
+                                output = Pipeline.unusedOutputFor(f);
+                                Pipeline.process(this, f, output, getExternalCacheDir(),
+                                    Prefs.stock(this), Prefs.settings(this),
+                                    new Pipeline.Progress() {
+                                        public void onStage(String stage, int pct) {
+                                            status = "Developing " + f.getName() + " - " + stage;
+                                            percent = pct;
+                                        }
+                                        public boolean isCancelled() { return stop; }
+                                    });
+                            }
+                            journal.remove(f.getAbsolutePath());
+                            synchronized (wakeGuard) {
+                                pending.remove(f.getAbsolutePath());
+                                pendingCount = pending.size();
+                            }
                             done++;
-                            last = Pipeline.outputFor(f).getName();
+                            last = output.getName();
                             break;
                         } catch (IOException e) {
                             Log.w("Darkroom", "Attempt " + attempt + " failed for " + f.getName(), e);
@@ -208,6 +246,7 @@ public class WatchService extends Service {
                 outstanding = 0;
                 releaseIfIdle();
             }
+            if (journal != null) journal.close();
         }
     }
 
@@ -226,6 +265,7 @@ public class WatchService extends Service {
             if (worker == null) {
                 outstanding = 0;
                 releaseIfIdle();
+                if (journal != null) journal.close();
             }
         }
         if (worker != null) worker.interrupt();

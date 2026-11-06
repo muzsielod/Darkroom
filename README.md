@@ -48,6 +48,11 @@ quarter, half and three-quarter marks. These reduce continuous CPU activity but 
 the processing buffers or guarantee that the camera will cool down.
 Darkroom pauses for five seconds between watched photos and retries a failed write up to twice,
 ten seconds apart. A failed photo is reported on the watching screen.
+New watch jobs are recorded in app-private storage before processing. If the app or camera is
+interrupted, starting watching again retries recorded photos when their source files are available.
+If a previous output exists, Darkroom keeps it and writes recovery to a different 8.3 DRK name;
+an interrupted image may therefore remain in the viewer. Jobs saved by older versions cannot be
+recovered this way. Removing app data also removes the pending-job journal.
 While watching, including when minimized and idle, Darkroom requests a partial CPU wake lock.
 Stop watching or exit the app to release it and conserve battery. The screen may still turn off,
 and camera-specific power saving may override Android's wake lock. Manual development holds a
