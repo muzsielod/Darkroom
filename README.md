@@ -57,11 +57,13 @@ While watching, new JPEGs in DCIM (and its sub-folders) are queued and developed
 name (`DRK` + last 5 characters of the original name + `.JPG`) next to the original, because the
 camera's card rejects long file names. If the direct file API fails, MediaStore is tried. Incomplete
 output is removed on failure. Files already on the card at start are ignored.
-Developing runs only while the main Darkroom screen is in the foreground. Minimizing or opening
-the viewer interrupts the current attempt at a processing boundary; its incomplete output is
-discarded and it restarts when Darkroom returns. A decode or other operation already underway
-may take time to stop. Keep Darkroom in the foreground until queued photos finish, and avoid
-shooting during development. Film selection is locked for the whole watch session, including
+The watcher can develop while minimized. When it detects a new or changing JPEG, it interrupts
+the current attempt at a processing boundary, discards the incomplete output and restarts it
+after all observed files have stabilized and the card has been quiet for 60 seconds. A new
+photo restarts the delay. Polling is every three seconds: a photo may be captured before the
+watcher notices, and a decode or other operation already underway may take time to stop.
+Neither delay nor interruption guarantees the camera has cooled or freed its resources.
+Manual development remains foreground-only. Film selection is locked for the whole watch session, including
 between photos; finish pending photos and stop watching before changing film or using the manual
 file browser. Stopping before photos finish leaves them in the pending journal for a later watch.
 Developed JPEGs contain a JPEG comment with the film ID, profile revision, slider values and
@@ -72,8 +74,11 @@ remains unreadable for 30 seconds, the app displays a storage warning.
 Developing each photo includes three one-second pauses between image strips, around the
 quarter, half and three-quarter marks. These reduce continuous CPU activity but do not free
 the processing buffers or guarantee that the camera will cool down.
-Darkroom pauses for five seconds between watched photos and retries a failed write up to twice,
+Darkroom pauses for ten seconds between photos and retries a failed write up to twice,
 ten seconds apart. A failed photo is reported on the watching screen.
+When a watched attempt is interrupted unexpectedly, the next watch screen reports the photo,
+film, resolution and approximate Java heap at its start. This is not a crash diagnosis and
+cannot identify a camera reboot's cause. Android logs may contain more information.
 New watch jobs are recorded in app-private storage before processing. If the app or camera is
 interrupted, starting watching again retries recorded photos when their source files are available.
 If a previous output exists, Darkroom keeps it and writes recovery to a different 8.3 DRK name;

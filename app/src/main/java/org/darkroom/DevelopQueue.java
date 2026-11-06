@@ -46,6 +46,12 @@ public class DevelopQueue extends Thread {
         String lastError = "";
         try {
             for (int i = 0; i < n && !cancelled; i++) {
+                if (i > 0) {
+                    for (int elapsed = 0; elapsed < 10000 && !cancelled; elapsed += 100) {
+                        Thread.sleep(100);
+                    }
+                    if (cancelled) break;
+                }
                 final int idx = i;
                 final File f = files.get(i);
                 try {

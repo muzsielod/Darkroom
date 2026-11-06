@@ -283,6 +283,7 @@ public class Pipeline {
                 checkCancelled(progress);
                 output.write(buf, 0, n);
             }
+            checkCancelled(progress);
             output.flush();
             output.close();
             output = null;

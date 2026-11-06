@@ -452,6 +452,7 @@ public class MainActivity extends Activity {
             + (WatchService.pendingCount > 0 ? "\nPending: " + WatchService.pendingCount : "")
             + (WatchService.last.length() > 0 ? "\nLast: " + WatchService.last : "")
             + (WatchService.lastError.length() > 0 ? "\n" + WatchService.lastError : "")
+            + (WatchService.diagnostic.length() > 0 ? "\n" + WatchService.diagnostic : "")
             + (WatchService.info.length() > 0 ? "\n" + WatchService.info : ""));
     }
 

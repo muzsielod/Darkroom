@@ -5,6 +5,7 @@ package org.darkroom;
 
 import android.app.Service;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
@@ -35,11 +36,13 @@ public class WatchService extends Service {
     public static volatile String last = "";
     public static volatile String lastError = "";
     public static volatile String info = "";
+    public static volatile String diagnostic = "";
     public static volatile int done, percent, pendingCount;
 
     private static final long POLL_MS = 3000;
     private static final long DCIM_WARNING_DELAY_MS = 30000;
-    private static final long BETWEEN_PHOTOS_MS = 5000;
+    private static final long BETWEEN_PHOTOS_MS = 10000;
+    private static final long CAPTURE_QUIET_MS = 60000;
     private static final long RETRY_DELAY_MS = 10000;
     private static final int MAX_ATTEMPTS = 3;
     private final Handler h = new Handler();
@@ -49,7 +52,9 @@ public class WatchService extends Service {
     private final Set<String> queued = new HashSet<String>();
     private final Set<String> unreadableFolders = new HashSet<String>();
     private final Map<String, Long> sizes = new HashMap<String, Long>();
+    private final Map<String, Long> modified = new HashMap<String, Long>();
     private final Object wakeGuard = new Object();
+    private final CaptureQuietPeriod quiet = new CaptureQuietPeriod(CAPTURE_QUIET_MS, SystemClock.elapsedRealtime());
     private PowerManager.WakeLock wakeLock;
     private int outstanding;
     private long dcimUnreadableSince = -1;
@@ -67,6 +72,9 @@ public class WatchService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
         running = true; stop = false; done = 0; percent = 0; last = ""; lastError = ""; info = "";
+        SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
+        diagnostic = diagnostics.getString("active", "");
+        if (diagnostic.length() > 0) diagnostic = "Previous attempt interrupted (cause unknown): " + diagnostic;
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:watch-processing");
         wakeLock.setReferenceCounted(false);
@@ -109,6 +117,7 @@ public class WatchService extends Service {
         List<File> ds = dirs();
         Set<String> unreadable = new HashSet<String>();
         Set<String> observed = new HashSet<String>();
+        boolean writing = false;
         for (File d : ds) {
             File[] files = d.listFiles();
             if (files == null) {
@@ -122,9 +131,10 @@ public class WatchService extends Service {
                 String path = f.getAbsolutePath();
                 synchronized (wakeGuard) {
                     if (stop) continue;
-                    if (seen.contains(path) || queued.contains(path)) continue;
+                    if (seen.contains(path) && !pending.contains(path)) continue;
                     if (baseline && !pending.contains(path)) { seen.add(path); continue; }
                     if (!pending.contains(path)) {
+                        quiet.activity(SystemClock.elapsedRealtime());
                         try {
                             journal.add(path);
                             pending.add(path);
@@ -137,28 +147,36 @@ public class WatchService extends Service {
                     }
                 }
                 long len = f.length();
-                if (len <= 0) continue;
                 observed.add(path);
                 synchronized (wakeGuard) {
                     if (stop) continue;
                     if (!wakeLock.isHeld()) wakeLock.acquire();
                     Long prev = sizes.get(path);
-                    if (prev != null && prev.longValue() == len) { // size stable = camera finished writing
+                    long mtime = f.lastModified();
+                    Long oldTime = modified.get(path);
+                    boolean changed = prev == null || prev.longValue() != len
+                            || oldTime == null || oldTime.longValue() != mtime;
+                    if (changed) quiet.activity(SystemClock.elapsedRealtime());
+                    sizes.put(path, Long.valueOf(len));
+                    modified.put(path, Long.valueOf(mtime));
+                    if (len <= 0 || changed) writing = true;
+                    if (len > 0 && !changed && !queued.contains(path)) {
                         seen.add(path);
-                        sizes.remove(path);
                         queued.add(path);
                         outstanding++;
                         queue.add(f);
-                    } else sizes.put(path, Long.valueOf(len));
+                    }
                 }
             }
         }
         synchronized (wakeGuard) {
             sizes.keySet().retainAll(observed);
+            modified.keySet().retainAll(observed);
             releaseIfIdle();
         }
         unreadableFolders.clear();
         unreadableFolders.addAll(unreadable);
+        quiet.scanFinished(writing || !unreadable.isEmpty(), SystemClock.elapsedRealtime());
         if (unreadable.contains(ds.get(0).getAbsolutePath())) {
             long now = SystemClock.elapsedRealtime();
             if (dcimUnreadableSince < 0) dcimUnreadableSince = now;
@@ -186,15 +204,20 @@ public class WatchService extends Service {
                     final FilmStock jobStock = Prefs.stock(this);
                     final DevelopSettings jobSettings = Prefs.settings(this, jobStock);
                     for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
-                        status = "Return to Darkroom to develop " + f.getName();
-                        final long generation = ProcessingGate.awaitForeground(new ProcessingGate.Cancellation() {
-                            public boolean isCancelled() { return stop; }
-                        });
+                        long remaining;
+                        while ((remaining = quiet.remaining(SystemClock.elapsedRealtime())) > 0) {
+                            if (stop) throw new InterruptedException("Watching stopped");
+                            status = "Waiting for camera activity to settle before " + f.getName();
+                            Thread.sleep(Math.min(remaining, 1000));
+                        }
+                        final long generation = quiet.readyGeneration(SystemClock.elapsedRealtime());
+                        if (generation < 0) continue;
                         try {
                             File output;
                             synchronized (Pipeline.class) {
-                                if (stop) throw new InterruptedException("Watching stopped");
+                                if (stop || quiet.interrupted(generation)) throw new InterruptedException("Capture detected");
                                 output = Pipeline.unusedOutputFor(f);
+                                recordAttempt(f, jobStock);
                                 Pipeline.process(this, f, output, getExternalCacheDir(),
                                     jobStock, jobSettings,
                                     new Pipeline.Progress() {
@@ -203,13 +226,15 @@ public class WatchService extends Service {
                                             percent = pct;
                                         }
                                         public boolean isCancelled() {
-                                            return stop || ProcessingGate.interrupted(generation);
+                                            return stop || quiet.interrupted(generation);
                                         }
                                     });
                             }
                             journal.remove(f.getAbsolutePath());
                             synchronized (wakeGuard) {
                                 pending.remove(f.getAbsolutePath());
+                                sizes.remove(f.getAbsolutePath());
+                                modified.remove(f.getAbsolutePath());
                                 pendingCount = pending.size();
                             }
                             done++;
@@ -217,7 +242,7 @@ public class WatchService extends Service {
                             break;
                         } catch (InterruptedException e) {
                             if (stop || Thread.currentThread().isInterrupted()) throw e;
-                            status = "Paused - return to Darkroom";
+                            status = "Capture detected - waiting to restart " + f.getName();
                         } catch (IOException e) {
                             Log.w("Darkroom", "Attempt " + attempt + " failed for " + f.getName(), e);
                             if (attempt == MAX_ATTEMPTS || e instanceof Pipeline.MemoryException) {
@@ -226,7 +251,10 @@ public class WatchService extends Service {
                             }
                             status = "Waiting to retry " + f.getName() + ": " + e.getMessage();
                             attempt++;
+                            clearAttempt();
                             Thread.sleep(RETRY_DELAY_MS);
+                        } finally {
+                            clearAttempt();
                         }
                     }
                 } catch (RuntimeException e) {
@@ -255,8 +283,27 @@ public class WatchService extends Service {
                 }
                 queue.clear();
                 sizes.clear();
+                modified.clear();
                 outstanding = 0;
                 releaseIfIdle();
+            }
+
+            private void recordAttempt(File file, FilmStock stock) throws IOException {
+                Runtime runtime = Runtime.getRuntime();
+                String details = file.getName() + ", film " + stock.id
+                        + ", " + (Prefs.fullRes(this) ? "full" : "half") + " resolution"
+                        + ", Java heap used " + (runtime.totalMemory() - runtime.freeMemory()) / 1048576
+                        + " MiB, max " + runtime.maxMemory() / 1048576 + " MiB";
+                if (!getSharedPreferences("processing-diagnostics", MODE_PRIVATE).edit()
+                        .putString("active", details).commit()) throw new IOException("Cannot record processing diagnostic");
+                Log.i("Darkroom", "Development started: " + details);
+            }
+
+            private void clearAttempt() {
+                if (!getSharedPreferences("processing-diagnostics", MODE_PRIVATE).edit().remove("active").commit()) {
+                    Log.e("Darkroom", "Could not clear processing diagnostic");
+                    lastError = "Could not clear processing diagnostic";
+                }
             }
             if (journal != null) journal.close();
         }
