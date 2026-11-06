@@ -105,7 +105,6 @@ public class Pipeline {
         }
         OutputStream fo = null;
         OutputTarget target = null;
-        boolean complete = false;
         try {
             int W = source.width(), H = source.height();
             if (W <= 0 || H <= 0) throw new IOException("Invalid image dimensions");
@@ -137,7 +136,7 @@ public class Pipeline {
             int[] inBuf = null, outBuf = null;
             int r0 = 0;
             while (r0 < H) {
-                if (p.isCancelled()) return;
+                if (p.isCancelled()) throw new InterruptedException("Development cancelled");
                 int rows = Math.min(stripRows, H - r0);
                 int top = Math.max(0, r0 - margin), bottom = Math.min(H, r0 + rows + margin);
                 int inRows = bottom - top;
@@ -163,7 +162,6 @@ public class Pipeline {
             if (!directOutput) copyOutput(context, tmp, out);
             target.complete = true;
             p.onStage("Saving", 100);
-            complete = true;
         } catch (IOException e) {
             if (directOutput) {
                 File parent = out.getParentFile();
@@ -178,7 +176,6 @@ public class Pipeline {
         } finally {
             if (fo != null) { try { fo.close(); } catch (IOException e) { /* ignore */ } }
             if (!directOutput) tmp.delete();
-            else if (!complete) out.delete();
             if (target != null) target.cleanup();
         }
     }

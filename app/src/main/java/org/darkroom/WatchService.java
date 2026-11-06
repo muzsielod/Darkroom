@@ -10,6 +10,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.File;
@@ -32,10 +33,14 @@ public class WatchService extends Service {
     public static volatile boolean running;
     public static volatile String status = "";
     public static volatile String last = "";
+    public static volatile String lastError = "";
     public static volatile String info = "";
     public static volatile int done, percent;
 
     private static final long POLL_MS = 3000;
+    private static final long BETWEEN_PHOTOS_MS = 5000;
+    private static final long RETRY_DELAY_MS = 10000;
+    private static final int MAX_ATTEMPTS = 3;
     private final Handler h = new Handler();
     private final BlockingQueue<File> queue = new LinkedBlockingQueue<File>();
     private final Set<String> seen = new HashSet<String>();
@@ -56,10 +61,11 @@ public class WatchService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
-        running = true; stop = false; done = 0; percent = 0; last = ""; info = "";
+        running = true; stop = false; done = 0; percent = 0; last = ""; lastError = ""; info = "";
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:watch-processing");
         wakeLock.setReferenceCounted(false);
+        wakeLock.acquire();
         status = "Waiting for new photos";
         if (Build.VERSION.SDK_INT >= 26) ForegroundHelper.start(this);
         scan(true); // everything already on the card is ignored
@@ -128,29 +134,47 @@ public class WatchService extends Service {
     }
 
     private void work() {
+        long nextPhotoAt = 0;
         try {
             while (!stop) {
                 final File f = queue.take();
+                long wait = nextPhotoAt - SystemClock.elapsedRealtime();
+                if (wait > 0) {
+                    status = "Pausing before " + f.getName();
+                    Thread.sleep(wait);
+                }
                 status = "Developing " + f.getName();
                 percent = 0;
                 try {
-                    Pipeline.process(this, f, Pipeline.outputFor(f), getExternalCacheDir(),
-                        Prefs.stock(this), Prefs.settings(this),
-                        new Pipeline.Progress() {
-                            public void onStage(String stage, int pct) {
-                                status = "Developing " + f.getName() + " - " + stage;
-                                percent = pct;
+                    for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                        try {
+                            Pipeline.process(this, f, Pipeline.outputFor(f), getExternalCacheDir(),
+                                Prefs.stock(this), Prefs.settings(this),
+                                new Pipeline.Progress() {
+                                    public void onStage(String stage, int pct) {
+                                        status = "Developing " + f.getName() + " - " + stage;
+                                        percent = pct;
+                                    }
+                                    public boolean isCancelled() { return stop; }
+                                });
+                            done++;
+                            last = Pipeline.outputFor(f).getName();
+                            break;
+                        } catch (IOException e) {
+                            Log.w("Darkroom", "Attempt " + attempt + " failed for " + f.getName(), e);
+                            if (attempt == MAX_ATTEMPTS) {
+                                lastError = "Error on " + f.getName() + ": " + e.getMessage();
+                                break;
                             }
-                            public boolean isCancelled() { return stop; }
-                        });
-                    done++;
-                    last = Pipeline.outputFor(f).getName();
-                } catch (IOException e) {
-                    last = "Error on " + f.getName() + ": " + e.getMessage();
+                            status = "Waiting to retry " + f.getName() + ": " + e.getMessage();
+                            Thread.sleep(RETRY_DELAY_MS);
+                        }
+                    }
                 } catch (RuntimeException e) {
                     Log.e("Darkroom", "Failed to develop " + f.getName(), e);
-                    last = "Error on " + f.getName() + ": " + e.toString();
+                    lastError = "Error on " + f.getName() + ": " + e.toString();
                 } finally {
+                    nextPhotoAt = SystemClock.elapsedRealtime() + BETWEEN_PHOTOS_MS;
                     synchronized (wakeGuard) {
                         outstanding--;
                         releaseIfIdle();
@@ -179,7 +203,7 @@ public class WatchService extends Service {
     }
 
     private void releaseIfIdle() {
-        if (outstanding == 0 && sizes.isEmpty() && wakeLock != null && wakeLock.isHeld()) {
+        if (stop && outstanding == 0 && sizes.isEmpty() && wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
         }
     }

@@ -38,10 +38,12 @@ camera's card rejects long file names. If the direct file API fails, MediaStore 
 output is removed on failure. Files already on the card at start are ignored.
 Unreadable subfolders are logged rather than shown on the waiting screen; if DCIM itself
 cannot be read, the app displays a warning.
-While photos are being written or developed, Darkroom requests a partial CPU wake lock and
-releases it when the pending work is finished. The screen may still turn off. When no photos
-are pending, the camera can sleep normally; camera-specific power saving may override Android's
-wake lock.
+Darkroom pauses for five seconds between watched photos and retries a failed write up to twice,
+ten seconds apart. A failed photo is reported on the watching screen.
+While watching, including when minimized and idle, Darkroom requests a partial CPU wake lock.
+Stop watching or exit the app to release it and conserve battery. The screen may still turn off,
+and camera-specific power saving may override Android's wake lock. Manual development holds a
+wake lock only while processing.
 
 ## Build
 Open this repository root in Android Studio, or build with JDK 17 and Gradle 7.5.1:

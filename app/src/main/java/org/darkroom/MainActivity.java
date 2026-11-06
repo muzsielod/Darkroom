@@ -419,6 +419,7 @@ public class MainActivity extends Activity {
         ((ProgressBar) findViewById(R.id.bar)).setProgress(WatchService.percent);
         ((TextView) findViewById(R.id.summary)).setText("Developed: " + WatchService.done
             + (WatchService.last.length() > 0 ? "\nLast: " + WatchService.last : "")
+            + (WatchService.lastError.length() > 0 ? "\n" + WatchService.lastError : "")
             + (WatchService.info.length() > 0 ? "\n" + WatchService.info : ""));
     }
 
