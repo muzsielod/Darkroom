@@ -26,6 +26,11 @@ name on a label strip below. Every film in `FilmStock.defaults()` is one slide, 
 | Shutter half/full press | | Minimize the app without stopping an active watcher |
 
 Menus and lists scroll with the wheel / arrows (and a trackball-style wheel if the camera sends one).
+Open **View developed photos** from the file browser or watching screen. The viewer shows DRK JPEGs
+in DCIM and its immediate subfolders, newest first; use the wheel or arrow keys to browse and
+Delete/Back to return. Reopen the viewer to refresh its list. Previews are downsampled and do not
+alter the saved photographs. Files without a JPEG end marker are reported as incomplete; that
+marker alone does not guarantee that a photo is undamaged.
 In Options, the wheel or Up/Down selects an item, Centre enters a slider (shown in green) so the
 wheel/Left/Right changes its value, Centre again leaves it. "Full resolution" can be turned off for
 about 4x faster, half-size output. H-Tone and S-Tone are neutral at 50; the detail control is neutral

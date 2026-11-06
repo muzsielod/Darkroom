@@ -43,7 +43,7 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
-    private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.stop, R.id.exit };
+    private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.fullres, R.id.start, R.id.back
     };
@@ -385,6 +385,9 @@ public class MainActivity extends Activity {
     private void showWatch() {
         screen = WATCH;
         setContentView(R.layout.screen_watch);
+        findViewById(R.id.view_photos).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openViewer(); }
+        });
         ((Button) findViewById(R.id.minimize)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { moveTaskToBack(true); }
         });
@@ -466,7 +469,8 @@ public class MainActivity extends Activity {
         });
         Button next = (Button) findViewById(R.id.next);
         Button back = (Button) findViewById(R.id.back);
-        for (Button b : new Button[] { next, back }) {
+        Button viewer = (Button) findViewById(R.id.view_photos);
+        for (Button b : new Button[] { next, viewer, back }) {
             b.setFocusable(true);
             b.setFocusableInTouchMode(true);
         }
@@ -479,6 +483,9 @@ public class MainActivity extends Activity {
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { goBack(); }
         });
+        viewer.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openViewer(); }
+        });
         list.post(new Runnable() {
             public void run() {
                 list.requestFocus();
@@ -490,16 +497,20 @@ public class MainActivity extends Activity {
     /** One step through the file list, then the "Develop selected" and "Back" buttons, wrapping around. */
     private void browseStep(int d) {
         ListView list = (ListView) findViewById(R.id.list);
-        View next = findViewById(R.id.next), back = findViewById(R.id.back);
+        View next = findViewById(R.id.next), viewer = findViewById(R.id.view_photos), back = findViewById(R.id.back);
         if (list == null) return;
         int count = list.getCount();
         if (next.hasFocus()) {
             if (d < 0) { list.requestFocus(); if (count > 0) list.setSelection(count - 1); }
-            else back.requestFocus();
+            else viewer.requestFocus();
+            return;
+        }
+        if (viewer.hasFocus()) {
+            if (d < 0) next.requestFocus(); else back.requestFocus();
             return;
         }
         if (back.hasFocus()) {
-            if (d < 0) next.requestFocus();
+            if (d < 0) viewer.requestFocus();
             else { list.requestFocus(); if (count > 0) list.setSelection(0); }
             return;
         }
@@ -516,6 +527,10 @@ public class MainActivity extends Activity {
         if (focused instanceof Button) { focused.performClick(); return; }
         int p = list.getSelectedItemPosition();
         if (p >= 0 && p < list.getCount()) activateBrowseItem(p);
+    }
+
+    private void openViewer() {
+        startActivity(new Intent(this, ViewerActivity.class));
     }
 
     private void activateBrowseItem(int position) {

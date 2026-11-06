@@ -12,6 +12,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".ViewerActivity" android:label="Developed photos"/>
         <service android:name=".WatchService"/>
     </application>
 </manifest>

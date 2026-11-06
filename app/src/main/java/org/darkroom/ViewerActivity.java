@@ -1,0 +1,249 @@
+/* Darkroom - on-camera film "develop" app for old Sony Android cameras.
+ * Copyright (C) 2026 Darkroom contributors
+ * Licensed under the GNU General Public License version 2 only. See LICENSE. */
+package org.darkroom;
+
+import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/** Displays small previews without loading the full-resolution JPEG into memory. */
+public class ViewerActivity extends Activity {
+    private final Handler ui = new Handler();
+    private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0,
+        TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>());
+    private final List<File> photos = new ArrayList<File>();
+    private ImageView image;
+    private TextView title, status;
+    private Bitmap displayed;
+    private int index;
+    private volatile int generation;
+    private volatile boolean closed;
+    private String scanWarning = "";
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.screen_viewer);
+        image = (ImageView) findViewById(R.id.viewer_image);
+        title = (TextView) findViewById(R.id.viewer_title);
+        status = (TextView) findViewById(R.id.viewer_status);
+        findViewById(R.id.viewer_prev).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { step(-1); }
+        });
+        findViewById(R.id.viewer_next).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { step(1); }
+        });
+        findViewById(R.id.viewer_back).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { finish(); }
+        });
+        findViewById(R.id.viewer_back).requestFocus();
+        scanPhotos();
+    }
+
+    private void scanPhotos() {
+        status.setText("Looking for developed photos...");
+        worker.execute(new Runnable() {
+            public void run() {
+                final List<File> found = new ArrayList<File>();
+                File root = new File(Environment.getExternalStorageDirectory(), "DCIM");
+                File[] entries = root.listFiles();
+                boolean failed = entries == null;
+                if (entries != null) {
+                    collect(entries, found);
+                    for (File entry : entries) {
+                        if (!entry.isDirectory()) continue;
+                        File[] children = entry.listFiles();
+                        if (children == null) {
+                            failed = true;
+                            Log.w("Darkroom", "Viewer cannot read folder: " + entry);
+                        } else collect(children, found);
+                    }
+                } else Log.w("Darkroom", "Viewer cannot read DCIM: " + root);
+                Collections.sort(found, new Comparator<File>() {
+                    public int compare(File a, File b) {
+                        long x = a.lastModified(), y = b.lastModified();
+                        if (x != y) return x > y ? -1 : 1;
+                        return a.getAbsolutePath().compareToIgnoreCase(b.getAbsolutePath());
+                    }
+                });
+                final boolean scanFailed = failed;
+                if (closed) return;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (closed) return;
+                        photos.clear();
+                        photos.addAll(found);
+                        scanWarning = scanFailed ? " Some folders could not be read." : "";
+                        if (photos.isEmpty()) {
+                            title.setText("Developed photos");
+                            status.setText(scanFailed ? "Could not read all photo folders." :
+                                "No developed photos found in DCIM.");
+                        } else showPhoto();
+                    }
+                });
+            }
+        });
+    }
+
+    private static void collect(File[] entries, List<File> result) {
+        for (File f : entries) {
+            String name = f.getName().toLowerCase(Locale.US);
+            if (f.isFile() && name.startsWith("drk") &&
+                    (name.endsWith(".jpg") || name.endsWith(".jpeg"))) result.add(f);
+        }
+    }
+
+    private void step(int direction) {
+        if (photos.isEmpty()) return;
+        index = (index + direction + photos.size()) % photos.size();
+        showPhoto();
+    }
+
+    private void showPhoto() {
+        final File file = photos.get(index);
+        final int request = ++generation;
+        worker.getQueue().clear();
+        clearImage();
+        title.setText((index + 1) + " / " + photos.size() + "  " + file.getName()
+            + "  (" + file.getParentFile().getName() + ")");
+        status.setText("Loading..." + scanWarning);
+        worker.execute(new Runnable() {
+            public void run() {
+                Bitmap result = null;
+                String error = null;
+                try {
+                    if (!hasEndMarker(file)) {
+                        error = "Photo is incomplete or still being written.";
+                    } else {
+                        BitmapFactory.Options bounds = new BitmapFactory.Options();
+                        bounds.inJustDecodeBounds = true;
+                        BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                            error = "Cannot read this photo.";
+                        } else {
+                            BitmapFactory.Options options = new BitmapFactory.Options();
+                            options.inSampleSize = 1;
+                            while (bounds.outWidth / options.inSampleSize > 1280 ||
+                                    bounds.outHeight / options.inSampleSize > 1280) {
+                                options.inSampleSize *= 2;
+                            }
+                            options.inPreferredConfig = Bitmap.Config.RGB_565;
+                            result = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+                            if (result == null) error = "Cannot decode this photo.";
+                        }
+                    }
+                } catch (IOException e) {
+                    Log.w("Darkroom", "Cannot read photo " + file, e);
+                    error = "Cannot read photo: " + e.getMessage();
+                } catch (RuntimeException e) {
+                    Log.w("Darkroom", "Cannot decode photo " + file, e);
+                    error = "Cannot decode this photo.";
+                } catch (OutOfMemoryError e) {
+                    Log.e("Darkroom", "Not enough memory for photo preview", e);
+                    error = "Not enough memory for this preview.";
+                }
+                final Bitmap bitmap = result;
+                final String message = error;
+                if (closed || generation != request) {
+                    if (bitmap != null) bitmap.recycle();
+                    return;
+                }
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (closed || generation != request) {
+                            if (bitmap != null) bitmap.recycle();
+                            return;
+                        }
+                        displayed = bitmap;
+                        image.setImageBitmap(bitmap);
+                        status.setText((message == null ? "Wheel: previous / next. DELETE: back." : message)
+                            + scanWarning);
+                    }
+                });
+            }
+        });
+    }
+
+    private static boolean hasEndMarker(File file) throws IOException {
+        RandomAccessFile input = new RandomAccessFile(file, "r");
+        try {
+            if (input.length() < 2) return false;
+            input.seek(input.length() - 2);
+            return input.readUnsignedByte() == 0xff && input.readUnsignedByte() == 0xd9;
+        } finally {
+            input.close();
+        }
+    }
+
+    private void clearImage() {
+        image.setImageDrawable(null);
+        if (displayed != null) {
+            displayed.recycle();
+            displayed = null;
+        }
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode(), scan = event.getScanCode();
+        if (key == KeyEvent.KEYCODE_UNKNOWN && (scan == 516 || scan == 517)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) moveTaskToBack(true);
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_DEL ||
+                key == KeyEvent.KEYCODE_FORWARD_DEL || key == KeyEvent.KEYCODE_ESCAPE ||
+                (key == KeyEvent.KEYCODE_UNKNOWN && scan == 595)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) finish();
+            return true;
+        }
+        int direction = 0;
+        if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_UP ||
+                key == KeyEvent.KEYCODE_PAGE_UP || (key == KeyEvent.KEYCODE_UNKNOWN && scan == 634)) direction = -1;
+        if (key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_DOWN ||
+                key == KeyEvent.KEYCODE_PAGE_DOWN || (key == KeyEvent.KEYCODE_UNKNOWN && scan == 635)) direction = 1;
+        if (direction != 0) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) step(direction);
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean onTrackballEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_MOVE) {
+            float delta = Math.abs(event.getY()) > Math.abs(event.getX()) ? event.getY() : event.getX();
+            if (Math.abs(delta) > 0.2f) {
+                step(delta > 0 ? 1 : -1);
+                return true;
+            }
+        }
+        return super.onTrackballEvent(event);
+    }
+
+    @Override protected void onDestroy() {
+        closed = true;
+        generation++;
+        worker.shutdownNow();
+        clearImage();
+        super.onDestroy();
+    }
+}
