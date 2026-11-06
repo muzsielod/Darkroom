@@ -31,6 +31,7 @@ public class FilmStock {
     public int grainSize = 1;        // grain cell in pixels (at ~3MP working size)
     public double halation = 0.3;    // 0..1 base strength
     public int highlightRolloff = 0; // 0..100; older custom films retain their existing look
+    public int profileRevision = 1;
     public int order = 100;          // position in the film carousel
     public String logo;              // short text shown in the logo badge (1-3 characters)
     public int accent = 0xFFC8A04A;  // colour of the film box card
@@ -91,6 +92,12 @@ public class FilmStock {
             s.bw = "true".equalsIgnoreCase(p.getProperty("bw", "false").trim());
             s.grain = num(p, "grain", s.grain); s.grainSize = (int) num(p, "grainSize", s.grainSize);
             s.halation = num(p, "halation", s.halation);
+            double revision = num(p, "profileRevision", 1);
+            if (Double.isNaN(revision) || Double.isInfinite(revision)
+                    || revision < 1 || revision > Integer.MAX_VALUE || revision != Math.floor(revision)) {
+                throw new IllegalArgumentException("profileRevision must be a positive integer");
+            }
+            s.profileRevision = (int) revision;
             double rolloff = num(p, "highlightRolloff", 0);
             if (Double.isNaN(rolloff) || Double.isInfinite(rolloff)
                     || rolloff < 0 || rolloff > 100 || rolloff != Math.floor(rolloff)) {

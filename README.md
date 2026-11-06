@@ -37,16 +37,17 @@ about 4x faster, half-size output. Settings are remembered separately for each f
 halation sliders show actual strength (0 is off); contrast and saturation show 50 for neutral
 and 100 for twice neutral. Black-and-white films remain black and white regardless of saturation.
 H-Tone and S-Tone are adjustments neutral at 50; the detail control is neutral at 50, with
-chroma denoise below and sharpening above. Existing global settings are used as the starting
-point for each film, with grain and halation translated to effective strengths and rounded.
+chroma denoise below and sharpening above. Each film starts with its own defaults and retains
+its slider adjustments when switching films or restarting. When a film's profile is recalibrated,
+its slider values reset to the new defaults; other films' settings are unaffected. The first
+update to this version resets all previously saved film sliders to their current defaults.
 Highlight Rolloff is separate from H-Tone: 0 disables the shoulder, and higher values
 compress bright tones more strongly. Each built-in film has an initial value and remembers
 its own adjustment. It cannot recover highlight detail already clipped in the camera JPEG;
 these initial film-specific values are starting points, not calibrated film measurements.
 The 800T-inspired stock is a cool-toned starting point for night and mixed-light scenes.
-Its halation slider may start at 0 depending on previous settings; raise it gently to add
-the app's approximate warm glow around bright lights. Camera white balance and the scene's
-lighting still affect the result.
+Its halation slider controls the app's approximate warm glow around bright lights; camera
+white balance and the scene's lighting still affect the result.
 If a camera key does nothing, its code is shown briefly on screen ("Key N").
 
 While watching, new JPEGs in DCIM (and its sub-folders) are developed one at a time into an 8.3
@@ -85,6 +86,7 @@ description=Warm and soft
 logo=M
 accent=E0A030
 order=10
+profileRevision=1
 contrast=0.95
 highlightRolloff=20
 black=0.03
@@ -101,9 +103,12 @@ halation=0.30
 `contrast` and `sat` control contrast and saturation (1 is neutral), `black` and `white`
 set the output tone range, and channel gamma values below 1 brighten that channel.
 `highlightRolloff` is an integer from 0 to 100, defaulting to 0 for older custom films.
-`grain` and `halation` set the stock's base effect strengths, combined with the previous
-global settings when deriving a film's initial slider values. Set `bw=true` for black and white.
-Once a film's settings are saved, those values take precedence. The files are read when the app process starts
+`grain` and `halation` set the stock's base effect strengths; their initial slider values are
+the respective strengths multiplied by 50 and 10, rounded and clamped to 0–100.
+Set `bw=true` for black and white.
+`profileRevision` is a positive integer (default 1). Increase it when recalibrating a film
+to reset that film's saved sliders to its new defaults. Changing other properties without
+increasing it preserves saved sliders. The files are read when the app process starts
 and cached: restart the camera after changing files to ensure they reload. Invalid files
 may be skipped without an on-screen error.
 

@@ -1,20 +1,24 @@
 package org.darkroom;
 
+import android.content.SharedPreferences;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FilmSettingsTest {
-    @Test public void initialValuesReflectStockAndLegacyAdjustments() {
+    @Test public void initialValuesReflectStock() {
         FilmStock stock = new FilmStock("gold", "Gold", "");
         stock.grain = 0.45;
         stock.halation = 0.35;
         stock.contrast = 1.08;
         stock.sat = 1.14;
-        DevelopSettings legacy = new DevelopSettings();
-        legacy.halation = 40;
-        DevelopSettings s = DevelopSettings.forStock(stock, legacy);
+        DevelopSettings s = DevelopSettings.forStock(stock);
         assertEquals(23, s.grain);
-        assertEquals(14, s.halation);
+        assertEquals(4, s.halation);
         assertEquals(54, s.contrast);
         assertEquals(57, s.saturation);
         assertEquals(50, s.highlightTone);
@@ -93,8 +97,79 @@ public class FilmSettingsTest {
 
     @Test public void rolloffDefaultsToStockAndPreservesLegacyWhenAbsent() {
         FilmStock stock = new FilmStock("test", "Test", "");
-        assertEquals(0, DevelopSettings.forStock(stock, new DevelopSettings()).highlightRolloff);
+        assertEquals(0, DevelopSettings.forStock(stock).highlightRolloff);
         stock.highlightRolloff = 30;
-        assertEquals(30, DevelopSettings.forStock(stock, new DevelopSettings()).highlightRolloff);
+        assertEquals(30, DevelopSettings.forStock(stock).highlightRolloff);
+    }
+
+    @Test public void filmRevisionResetsOnlyThatFilmsSettings() {
+        SharedPreferences prefs = preferences();
+        FilmStock gold = new FilmStock("gold", "Gold", "");
+        FilmStock tmax = new FilmStock("tmax", "T-Max", "");
+        gold.contrast = 1.10;
+        DevelopSettings goldSettings = Prefs.settings(prefs, gold);
+        assertEquals(55, goldSettings.contrast);
+        goldSettings.contrast = 80;
+        goldSettings.grain = 77;
+        Prefs.save(prefs, gold, goldSettings);
+        DevelopSettings other = Prefs.settings(prefs, tmax);
+        other.contrast = 33;
+        Prefs.save(prefs, tmax, other);
+
+        assertEquals(80, Prefs.settings(prefs, gold).contrast);
+        gold.contrast = 1.20;
+        gold.profileRevision++;
+        DevelopSettings reset = Prefs.settings(prefs, gold);
+        assertEquals(60, reset.contrast);
+        assertEquals(20, reset.grain);
+        assertEquals(60, Prefs.settings(prefs, gold).contrast);
+        assertEquals(33, Prefs.settings(prefs, tmax).contrast);
+        reset.contrast = 65;
+        Prefs.save(prefs, gold, reset);
+        assertEquals(65, Prefs.settings(prefs, gold).contrast);
+    }
+
+    @Test public void unversionedSettingsAndGlobalSettingsAreReset() {
+        SharedPreferences prefs = preferences();
+        prefs.edit().putInt("film.gold.contrast", 99).putInt("grain", 99)
+                .putInt("halation", 99).commit();
+        FilmStock gold = new FilmStock("gold", "Gold", "");
+        DevelopSettings settings = Prefs.settings(prefs, gold);
+        assertEquals(50, settings.contrast);
+        assertEquals(20, settings.grain);
+        assertEquals(3, settings.halation);
+        assertEquals(1, prefs.getInt("film.gold.profileRevision", 0));
+    }
+
+    private static SharedPreferences preferences() {
+        final Map<String, Integer> data = new HashMap<String, Integer>();
+        final Map<String, Integer> pending = new HashMap<String, Integer>();
+        final SharedPreferences.Editor editor = (SharedPreferences.Editor) Proxy.newProxyInstance(
+                FilmSettingsTest.class.getClassLoader(), new Class<?>[] { SharedPreferences.Editor.class },
+                new InvocationHandler() {
+                    public Object invoke(Object proxy, Method method, Object[] args) {
+                        if ("putInt".equals(method.getName())) {
+                            pending.put((String) args[0], (Integer) args[1]);
+                            return proxy;
+                        }
+                        if ("commit".equals(method.getName())) {
+                            data.putAll(pending);
+                            pending.clear();
+                            return true;
+                        }
+                        throw new UnsupportedOperationException(method.getName());
+                    }
+                });
+        return (SharedPreferences) Proxy.newProxyInstance(FilmSettingsTest.class.getClassLoader(),
+                new Class<?>[] { SharedPreferences.class }, new InvocationHandler() {
+                    public Object invoke(Object proxy, Method method, Object[] args) {
+                        if ("edit".equals(method.getName())) return editor;
+                        if ("getInt".equals(method.getName())) {
+                            Integer value = data.get((String) args[0]);
+                            return value != null ? value : args[1];
+                        }
+                        throw new UnsupportedOperationException(method.getName());
+                    }
+                });
     }
 }

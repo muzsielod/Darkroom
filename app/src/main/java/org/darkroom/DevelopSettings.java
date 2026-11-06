@@ -14,13 +14,10 @@ public class DevelopSettings {
     public int saturation = 50;
     public int highlightRolloff = 0;
 
-    public static DevelopSettings forStock(FilmStock stock, DevelopSettings legacy) {
+    public static DevelopSettings forStock(FilmStock stock) {
         DevelopSettings s = new DevelopSettings();
-        s.highlightTone = legacy.highlightTone;
-        s.shadowTone = legacy.shadowTone;
-        s.detail = legacy.detail;
-        s.grain = clamp((int) Math.round(stock.grain * legacy.grain));
-        s.halation = clamp((int) Math.round(stock.halation * legacy.halation));
+        s.grain = clamp((int) Math.round(stock.grain * 50));
+        s.halation = clamp((int) Math.round(stock.halation * 10));
         s.contrast = clamp((int) Math.round(stock.contrast * 50));
         s.saturation = clamp((int) Math.round(stock.sat * 50));
         s.highlightRolloff = clamp(stock.highlightRolloff);
