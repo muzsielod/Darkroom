@@ -37,7 +37,7 @@ import java.util.List;
 
 /**
  * Flow: wheel to a film -> OK loads it and starts watching -> minimize (MENU) -> shoot JPEG.
- * Down = options, up = pick existing files. The WatchService develops each new JPEG into DRKxxxxx.JPG.
+ * Up = options, down = pick existing files. The WatchService develops each new JPEG into DRKxxxxx.JPG.
  * Navigation is focus-based (D-pad / wheel / buttons); touch works too. The camera's Delete key
  * (and Back) goes back one screen; on the home screen it asks Exit or Minimize.
  */

@@ -25,7 +25,7 @@ import java.util.Random;
 /**
  * Home screen drawn like the back of an old film camera: a film-box card in a silver memo holder
  * (logo in the middle), the stock name on an embossed label strip below.
- * Left/right = next/previous film (endless loop), down = options, up = pick files, tap/OK = load film.
+ * Left/right = next/previous film (endless loop), up = options, down = pick files, tap/OK = load film.
  * Works by touch and by D-pad / dial keys.
  */
 public class CameraBackView extends View {
@@ -214,11 +214,11 @@ public class CameraBackView extends View {
 
         // edge hints (get brighter while pulling)
         float pullY = Math.min(1f, Math.abs(offY) / (h * 0.12f));
-        int base = 0x70, topA = offY > 0 ? (int) (base + (255 - base) * pullY) : base, botA = offY < 0 ? (int) (base + (255 - base) * pullY) : base;
+        int base = 0x70, topA = offY < 0 ? (int) (base + (255 - base) * pullY) : base, botA = offY > 0 ? (int) (base + (255 - base) * pullY) : base;
         float hs = Math.max(11 * density, h * 0.032f);
         textMid(c, "OPTIONS", cx, hintTopY, hs, topA << 24 | 0xC8C8C8, Typeface.SANS_SERIF);
-        chevron(c, cx, hintTopY + hs * 1.15f, hs * 0.45f, 0, 1, topA << 24 | 0xC8C8C8);
-        chevron(c, cx, hintBotY - hs * 1.45f, hs * 0.45f, 0, -1, botA << 24 | 0xC8C8C8);
+        chevron(c, cx, hintTopY + hs * 1.15f, hs * 0.45f, 0, -1, topA << 24 | 0xC8C8C8);
+        chevron(c, cx, hintBotY - hs * 1.45f, hs * 0.45f, 0, 1, botA << 24 | 0xC8C8C8);
         textMid(c, "FILES", cx, hintBotY, hs, botA << 24 | 0xC8C8C8, Typeface.SANS_SERIF);
         if (n > 1) {
             chevron(c, w * 0.035f, h / 2f, hs * 0.5f, -1, 0, 0x70C8C8C8);
@@ -277,7 +277,7 @@ public class CameraBackView extends View {
     private void vertical(final boolean down) {
         animateTo(0, (down ? 1 : -1) * getHeight() * 0.25f, new Runnable() { public void run() {
             offX = 0; offY = 0;
-            if (listener != null) { if (down) listener.onOptions(index); else listener.onFiles(index); }
+            if (listener != null) { if (down) listener.onFiles(index); else listener.onOptions(index); }
         } });
     }
 

@@ -19,8 +19,8 @@ name on a label strip below. Each loaded film is one slide, in an endless loop.
 |---|---|---|
 | Right / Left | Swipe left / right | Next / previous film |
 | Centre (OK) | Tap | Load film and start watching |
-| Down | Swipe down | Options |
-| Up | Swipe up | Pick existing JPEGs (browser is limited to DCIM) and develop them |
+| Up | Swipe up | Options |
+| Down | Swipe down | Pick existing JPEGs (browser is limited to DCIM) and develop them |
 | MENU | | Start watching and minimize from home |
 | Delete / Back | | Go back one screen; on the home screen asks Exit or Minimize |
 | Shutter half/full press | | Minimize the app without stopping an active watcher |
