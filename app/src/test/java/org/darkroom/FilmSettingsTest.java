@@ -72,4 +72,29 @@ public class FilmSettingsTest {
         s.halation = 50;
         assertTrue(new FilmLook(stock, s, 1, 1, 1).wantsGlow());
     }
+
+    @Test public void rolloffCompressesHighlightsWithoutChangingMidtones() {
+        FilmStock stock = new FilmStock("test", "Test", "");
+        DevelopSettings settings = new DevelopSettings();
+        settings.grain = 0;
+        int[] ramp = new int[256];
+        for (int i = 0; i < ramp.length; i++) ramp[i] = 0xff000000 | i << 16 | i << 8 | i;
+        int[] neutral = new int[256], soft = new int[256];
+        new FilmLook(stock, settings, 1, 256, 1).process(ramp, 256, 1, 0, 1, neutral, 0);
+        settings.highlightRolloff = 100;
+        new FilmLook(stock, settings, 1, 256, 1).process(ramp, 256, 1, 0, 1, soft, 0);
+        for (int i = 0; i <= 165; i++) assertEquals("midtone " + i, neutral[i], soft[i]);
+        for (int i = 1; i < 256; i++) assertTrue("monotonic " + i, (soft[i] & 255) >= (soft[i - 1] & 255));
+        assertTrue((soft[230] & 255) < (neutral[230] & 255));
+        assertTrue(((soft[255] & 255) - (soft[230] & 255)) <
+                   ((neutral[255] & 255) - (neutral[230] & 255)));
+        assertTrue((soft[255] & 255) > (soft[230] & 255));
+    }
+
+    @Test public void rolloffDefaultsToStockAndPreservesLegacyWhenAbsent() {
+        FilmStock stock = new FilmStock("test", "Test", "");
+        assertEquals(0, DevelopSettings.forStock(stock, new DevelopSettings()).highlightRolloff);
+        stock.highlightRolloff = 30;
+        assertEquals(30, DevelopSettings.forStock(stock, new DevelopSettings()).highlightRolloff);
+    }
 }

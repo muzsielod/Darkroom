@@ -6,6 +6,7 @@ logo=T
 accent=D4D4D4
 bw=true
 contrast=1.16
+highlightRolloff=15
 black=0.015
 white=0.99
 sat=0

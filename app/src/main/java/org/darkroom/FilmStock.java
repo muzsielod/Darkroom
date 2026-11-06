@@ -30,6 +30,7 @@ public class FilmStock {
     public double grain = 0.4;       // 0..1 base strength
     public int grainSize = 1;        // grain cell in pixels (at ~3MP working size)
     public double halation = 0.3;    // 0..1 base strength
+    public int highlightRolloff = 0; // 0..100; older custom films retain their existing look
     public int order = 100;          // position in the film carousel
     public String logo;              // short text shown in the logo badge (1-3 characters)
     public int accent = 0xFFC8A04A;  // colour of the film box card
@@ -79,7 +80,6 @@ public class FilmStock {
             Properties p = new Properties();
             p.load(in);
             String id = file.substring(0, file.length() - 5);
-            for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) l.remove(i--); // card files override built-ins
             String name = p.getProperty("name", id).trim();
             FilmStock s = new FilmStock(id, name, p.getProperty("description", "").trim());
             s.order = (int) num(p, "order", 100);
@@ -91,10 +91,17 @@ public class FilmStock {
             s.bw = "true".equalsIgnoreCase(p.getProperty("bw", "false").trim());
             s.grain = num(p, "grain", s.grain); s.grainSize = (int) num(p, "grainSize", s.grainSize);
             s.halation = num(p, "halation", s.halation);
+            double rolloff = num(p, "highlightRolloff", 0);
+            if (Double.isNaN(rolloff) || Double.isInfinite(rolloff)
+                    || rolloff < 0 || rolloff > 100 || rolloff != Math.floor(rolloff)) {
+                throw new IllegalArgumentException("highlightRolloff must be an integer from 0 to 100");
+            }
+            s.highlightRolloff = (int) rolloff;
             String logo = p.getProperty("logo");
             if (logo != null && logo.trim().length() > 0) s.logo = logo.trim();
             String accent = p.getProperty("accent");
             if (accent != null) s.accent = 0xFF000000 | (int) Long.parseLong(accent.trim(), 16);
+            for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) l.remove(i--); // card files override built-ins
             l.add(s);
         } catch (Exception e) { /* skip a broken film file */ }
     }

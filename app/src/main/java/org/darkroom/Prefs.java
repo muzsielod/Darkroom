@@ -40,6 +40,7 @@ public class Prefs {
         s.halation = p.getInt(prefix + "halation", s.halation);
         s.contrast = p.getInt(prefix + "contrast", s.contrast);
         s.saturation = p.getInt(prefix + "saturation", s.saturation);
+        s.highlightRolloff = p.getInt(prefix + "highlightRolloff", s.highlightRolloff);
         return s;
     }
     public static void save(Context c, DevelopSettings s) {
@@ -47,7 +48,8 @@ public class Prefs {
         sp(c).edit().putInt(prefix + "highlightTone", s.highlightTone)
             .putInt(prefix + "shadowTone", s.shadowTone).putInt(prefix + "grain", s.grain)
             .putInt(prefix + "detail", s.detail).putInt(prefix + "halation", s.halation)
-            .putInt(prefix + "contrast", s.contrast).putInt(prefix + "saturation", s.saturation).commit();
+            .putInt(prefix + "contrast", s.contrast).putInt(prefix + "saturation", s.saturation)
+            .putInt(prefix + "highlightRolloff", s.highlightRolloff).commit();
     }
 
     public static boolean fullRes(Context c) { return sp(c).getBoolean("fullres", true); }

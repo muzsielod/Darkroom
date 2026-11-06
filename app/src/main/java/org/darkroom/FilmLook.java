@@ -58,6 +58,10 @@ public class FilmLook {
             for (int i = 0; i < 256; i++) {
                 double t = i / 255.0;
                 t = 0.5 + (t - 0.5) * (s.contrast / 50.0);
+                if (t > 0.65 && s.highlightRolloff > 0) {
+                    double bright = t - 0.65;
+                    t = 0.65 + bright / (1 + bright * s.highlightRolloff / 50.0);
+                }
                 t = Math.max(0, Math.min(1, t));
                 t = st.black + t * (st.white - st.black);
                 double v = Math.pow(t, g[c]) + sh[c] * (1 - t) + hi[c] * t;

@@ -32,6 +32,9 @@
         <TextView android:id="@+id/l6" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
         <SeekBar android:id="@+id/s6" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:max="100" android:minHeight="3dp" android:maxHeight="3dp" android:focusable="true" android:focusableInTouchMode="true"/>
+        <TextView android:id="@+id/l7" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
+        <SeekBar android:id="@+id/s7" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="100" android:minHeight="3dp" android:maxHeight="3dp" android:focusable="true" android:focusableInTouchMode="true"/>
         <CheckBox android:id="@+id/fullres" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:focusable="true"
             android:text="Full resolution (off = half size, about 4x faster)"/>

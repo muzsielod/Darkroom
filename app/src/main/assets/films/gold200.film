@@ -5,6 +5,7 @@ description=Warm golden colour, punchy and sunny
 logo=G
 accent=E8B028
 contrast=1.08
+highlightRolloff=20
 black=0.02
 white=0.985
 sat=1.14
