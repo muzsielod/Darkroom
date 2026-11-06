@@ -36,8 +36,11 @@ While watching, new JPEGs in DCIM (and its sub-folders) are developed one at a t
 name (`DRK` + last 5 characters of the original name + `.JPG`) next to the original, because the
 camera's card rejects long file names. If the direct file API fails, MediaStore is tried. Incomplete
 output is removed on failure. Files already on the card at start are ignored.
-Unreadable subfolders are logged rather than shown on the waiting screen; if DCIM itself
-cannot be read, the app displays a warning.
+Unreadable subfolders are logged rather than shown on the waiting screen. If DCIM itself
+remains unreadable for 30 seconds, the app displays a storage warning.
+Developing each photo includes three one-second pauses between image strips, around the
+quarter, half and three-quarter marks. These reduce continuous CPU activity but do not free
+the processing buffers or guarantee that the camera will cool down.
 Darkroom pauses for five seconds between watched photos and retries a failed write up to twice,
 ten seconds apart. A failed photo is reported on the watching screen.
 While watching, including when minimized and idle, Darkroom requests a partial CPU wake lock.

@@ -29,6 +29,7 @@ public class Pipeline {
         boolean isCancelled();
     }
     public static final String PREFIX = "DRK";
+    private static final long QUARTER_PAUSE_MS = 1000;
 
     // The camera card rejects long filenames, so outputs use 8.3 names such as DRK00123.JPG.
     public static File outputFor(File in) {
@@ -135,6 +136,7 @@ public class Pipeline {
             int stripRows = Math.max(8, Math.min(64, 250000 / W)) & ~1; // must stay even
             int[] inBuf = null, outBuf = null;
             int r0 = 0;
+            int nextPause = 1;
             while (r0 < H) {
                 if (p.isCancelled()) throw new InterruptedException("Development cancelled");
                 int rows = Math.min(stripRows, H - r0);
@@ -153,6 +155,14 @@ public class Pipeline {
                 jw.writeRows(outBuf, 0, W, rows);
                 r0 += rows;
                 p.onStage("Film look " + W + "x" + H, 10 + (int) ((long) r0 * 85 / H));
+                if (r0 < H && nextPause < 4 && (long) r0 * 4 >= (long) H * nextPause) {
+                    nextPause++;
+                    p.onStage("Processing pause", 10 + (int) ((long) r0 * 85 / H));
+                    for (int elapsed = 0; elapsed < QUARTER_PAUSE_MS; elapsed += 100) {
+                        if (p.isCancelled()) throw new InterruptedException("Development cancelled");
+                        Thread.sleep(100);
+                    }
+                }
             }
 
             p.onStage("Saving", 97);

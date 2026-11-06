@@ -38,6 +38,7 @@ public class WatchService extends Service {
     public static volatile int done, percent;
 
     private static final long POLL_MS = 3000;
+    private static final long DCIM_WARNING_DELAY_MS = 30000;
     private static final long BETWEEN_PHOTOS_MS = 5000;
     private static final long RETRY_DELAY_MS = 10000;
     private static final int MAX_ATTEMPTS = 3;
@@ -49,6 +50,7 @@ public class WatchService extends Service {
     private final Object wakeGuard = new Object();
     private PowerManager.WakeLock wakeLock;
     private int outstanding;
+    private long dcimUnreadableSince = -1;
     private volatile boolean stop;
     private Thread worker;
 
@@ -129,8 +131,15 @@ public class WatchService extends Service {
         }
         unreadableFolders.clear();
         unreadableFolders.addAll(unreadable);
-        info = unreadable.contains(ds.get(0).getAbsolutePath())
-            ? "Cannot read DCIM: check the card and storage permission." : "";
+        if (unreadable.contains(ds.get(0).getAbsolutePath())) {
+            long now = SystemClock.elapsedRealtime();
+            if (dcimUnreadableSince < 0) dcimUnreadableSince = now;
+            info = now - dcimUnreadableSince >= DCIM_WARNING_DELAY_MS
+                ? "Waiting for camera storage: DCIM has been unavailable for 30 seconds." : "";
+        } else {
+            dcimUnreadableSince = -1;
+            info = "";
+        }
     }
 
     private void work() {
