@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.util.Log;
 
 import java.io.File;
@@ -40,19 +41,25 @@ public class WatchService extends Service {
     private final Set<String> seen = new HashSet<String>();
     private final Set<String> unreadableFolders = new HashSet<String>();
     private final Map<String, Long> sizes = new HashMap<String, Long>();
+    private final Object wakeGuard = new Object();
+    private PowerManager.WakeLock wakeLock;
+    private int outstanding;
     private volatile boolean stop;
     private Thread worker;
 
     private final Runnable poll = new Runnable() {
         public void run() {
             scan(false);
-            h.postDelayed(this, POLL_MS);
+            if (!stop) h.postDelayed(this, POLL_MS);
         }
     };
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
         running = true; stop = false; done = 0; percent = 0; last = ""; info = "";
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:watch-processing");
+        wakeLock.setReferenceCounted(false);
         status = "Waiting for new photos";
         if (Build.VERSION.SDK_INT >= 26) ForegroundHelper.start(this);
         scan(true); // everything already on the card is ignored
@@ -80,6 +87,7 @@ public class WatchService extends Service {
     private void scan(boolean baseline) {
         List<File> ds = dirs();
         Set<String> unreadable = new HashSet<String>();
+        Set<String> observed = new HashSet<String>();
         for (File d : ds) {
             File[] files = d.listFiles();
             if (files == null) {
@@ -94,13 +102,24 @@ public class WatchService extends Service {
                 if (seen.contains(path)) continue;
                 if (baseline) { seen.add(path); continue; }
                 long len = f.length();
-                Long prev = sizes.get(path);
-                if (prev != null && prev.longValue() == len && len > 0) { // size stable = camera finished writing
-                    seen.add(path);
-                    sizes.remove(path);
-                    queue.add(f);
-                } else sizes.put(path, Long.valueOf(len));
+                if (len <= 0) continue;
+                observed.add(path);
+                synchronized (wakeGuard) {
+                    if (stop) continue;
+                    if (!wakeLock.isHeld()) wakeLock.acquire();
+                    Long prev = sizes.get(path);
+                    if (prev != null && prev.longValue() == len) { // size stable = camera finished writing
+                        seen.add(path);
+                        sizes.remove(path);
+                        outstanding++;
+                        queue.add(f);
+                    } else sizes.put(path, Long.valueOf(len));
+                }
             }
+        }
+        synchronized (wakeGuard) {
+            sizes.keySet().retainAll(observed);
+            releaseIfIdle();
         }
         unreadableFolders.clear();
         unreadableFolders.addAll(unreadable);
@@ -128,17 +147,54 @@ public class WatchService extends Service {
                     last = Pipeline.outputFor(f).getName();
                 } catch (IOException e) {
                     last = "Error on " + f.getName() + ": " + e.getMessage();
+                } catch (RuntimeException e) {
+                    Log.e("Darkroom", "Failed to develop " + f.getName(), e);
+                    last = "Error on " + f.getName() + ": " + e.toString();
+                } finally {
+                    synchronized (wakeGuard) {
+                        outstanding--;
+                        releaseIfIdle();
+                    }
                 }
                 percent = 0;
                 status = "Waiting for new photos";
             }
-        } catch (InterruptedException e) { /* stopping */ }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            synchronized (wakeGuard) {
+                if (!stop) {
+                    Log.e("Darkroom", "Photo processing worker stopped unexpectedly");
+                    info = "Photo processing stopped unexpectedly.";
+                    stop = true;
+                    h.removeCallbacks(poll);
+                    stopSelf();
+                }
+                queue.clear();
+                sizes.clear();
+                outstanding = 0;
+                releaseIfIdle();
+            }
+        }
+    }
+
+    private void releaseIfIdle() {
+        if (outstanding == 0 && sizes.isEmpty() && wakeLock != null && wakeLock.isHeld()) {
+            wakeLock.release();
+        }
     }
 
     @Override public void onDestroy() {
         stop = true;
         running = false;
         h.removeCallbacks(poll);
+        synchronized (wakeGuard) {
+            sizes.clear();
+            if (worker == null) {
+                outstanding = 0;
+                releaseIfIdle();
+            }
+        }
         if (worker != null) worker.interrupt();
         status = "";
         super.onDestroy();

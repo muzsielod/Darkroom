@@ -6,6 +6,7 @@ package org.darkroom;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
@@ -36,6 +37,10 @@ public class DevelopQueue extends Thread {
     public void cancel() { cancelled = true; }
 
     @Override public void run() {
+        PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        PowerManager.WakeLock wakeLock = power.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:manual-processing");
+        wakeLock.acquire();
         final int n = files.size();
         int failures = 0;
         String lastError = "";
@@ -60,6 +65,7 @@ public class DevelopQueue extends Thread {
                 }
             }
         } catch (InterruptedException e) { cancelled = true; }
+        finally { wakeLock.release(); }
         final boolean c = cancelled;
         final int failed = failures;
         final String error = lastError;
