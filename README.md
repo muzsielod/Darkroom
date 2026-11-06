@@ -76,7 +76,7 @@ The app loads built-in `.film` files and also looks for files ending in lowercas
 `Darkroom/films` under the external-storage root. For example, copy a text file named
 `myfilm.film` into that folder using a computer or card reader. The file name before `.film`
 is the film ID; a card file with the same ID as a built-in replaces it. The built-in IDs are
-`gold200`, `tmax400`, `portra400`, `cine800t`, and `colorplus200`.
+`gold200`, `tmax400`, `portra400`, `cine800t`, `colorplus200`, and `vista100`.
 
 For example:
 

@@ -1,0 +1,24 @@
+# Agfa Vista 100 inspired: soft colour, gentle warmth and fine grain.
+order=6
+profileRevision=1
+name=Vista 100
+description=Soft colour, gentle warmth, fine grain
+logo=V
+accent=D55E37
+contrast=1.00
+highlightRolloff=25
+black=0.025
+white=0.99
+sat=1.02
+gammaR=0.985
+gammaG=0.995
+gammaB=1.01
+shadowR=0.002
+shadowG=0.004
+shadowB=0.004
+highR=0.006
+highG=0.003
+highB=-0.003
+grain=0.30
+grainSize=1
+halation=0.20
