@@ -43,7 +43,7 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
-    private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.stop, R.id.exit };
+    private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.fullres, R.id.start, R.id.back
     };
@@ -293,9 +293,16 @@ public class MainActivity extends Activity {
         for (int i = 0; i < controls.length; i++) {
             if (findViewById(controls[i]).hasFocus()) { current = i; break; }
         }
-        int next = (current + direction + controls.length) % controls.length;
         editing = false;
-        findViewById(controls[next]).requestFocus();
+        int next = current;
+        do {
+            next = (next + direction + controls.length) % controls.length;
+            View candidate = findViewById(controls[next]);
+            if (candidate.getVisibility() == View.VISIBLE && candidate.isEnabled()) {
+                candidate.requestFocus();
+                return;
+            }
+        } while (next != current);
     }
 
     // ---------- Navigation (wheel, D-pad, trackball) ----------
@@ -403,6 +410,8 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
     private void startWatching() {
+        if (WatchService.running && !WatchService.recoveryBlocked) { showWatch(); return; }
+        if (showInterruptionIfPresent()) return;
         Prefs.save(this, settings);
         Intent i = new Intent(this, WatchService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
@@ -415,6 +424,9 @@ public class MainActivity extends Activity {
         setContentView(R.layout.screen_watch);
         findViewById(R.id.view_photos).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openViewer(); }
+        });
+        findViewById(R.id.recovery).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showInterruptionIfPresent(); }
         });
         ((Button) findViewById(R.id.minimize)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { moveTaskToBack(true); }
@@ -447,6 +459,7 @@ public class MainActivity extends Activity {
         if (screen != WATCH) return;
         ((TextView) findViewById(R.id.stock)).setText("Stock: " + Prefs.stock(this).name);
         ((TextView) findViewById(R.id.status)).setText(WatchService.status);
+        findViewById(R.id.recovery).setVisibility(WatchService.recoveryBlocked ? View.VISIBLE : View.GONE);
         ((ProgressBar) findViewById(R.id.bar)).setProgress(WatchService.percent);
         ((TextView) findViewById(R.id.summary)).setText("Developed: " + WatchService.done
             + (WatchService.pendingCount > 0 ? "\nPending: " + WatchService.pendingCount : "")
@@ -576,6 +589,7 @@ public class MainActivity extends Activity {
     }
 
     private void showProgress() {
+        if (showInterruptionIfPresent()) return;
         screen = PROGRESS;
         setContentView(R.layout.screen_progress);
         final TextView file = (TextView) findViewById(R.id.file);
@@ -609,5 +623,28 @@ public class MainActivity extends Activity {
             }
         });
         queue.start();
+    }
+
+    private boolean showInterruptionIfPresent() {
+        final android.content.SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
+        final String previous = diagnostics.getString("active", "");
+        if (previous.length() == 0) return false;
+        new AlertDialog.Builder(this)
+            .setTitle("Processing stopped for safety")
+            .setMessage("An earlier attempt was interrupted. The cause is unknown. Please photograph this report before acknowledging it:\n\n"
+                + previous + "\n\nAcknowledging stops watching without retrying. Pending photos remain; starting watching again may retry them.")
+            .setPositiveButton("Acknowledge and stop", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    if (!diagnostics.edit().putString("last", previous).remove("active").commit()) {
+                        Toast.makeText(MainActivity.this, "Could not save interruption report", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    stopService(new Intent(MainActivity.this, WatchService.class));
+                    showHome();
+                }
+            })
+            .setNegativeButton("Keep stopped", null)
+            .show();
+        return true;
     }
 }

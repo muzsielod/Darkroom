@@ -20,6 +20,8 @@
             android:layout_height="wrap_content" android:text="Minimize"/>
         <Button android:id="@+id/view_photos" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="View developed photos"/>
+        <Button android:id="@+id/recovery" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Review interruption" android:visibility="gone"/>
         <Button android:id="@+id/stop" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="Stop watching"/>
         <Button android:id="@+id/exit" android:layout_width="match_parent"

@@ -76,11 +76,16 @@ quarter, half and three-quarter marks. These reduce continuous CPU activity but 
 the processing buffers or guarantee that the camera will cool down.
 Darkroom pauses for ten seconds between photos and retries a failed write up to twice,
 ten seconds apart. A failed photo is reported on the watching screen.
-When a watched attempt is interrupted unexpectedly, the next watch screen reports the photo,
-film, resolution and approximate Java heap at its start. This is not a crash diagnosis and
-cannot identify a camera reboot's cause. Android logs may contain more information.
+When a watched attempt is interrupted unexpectedly, automatic development is blocked on the
+next start. The report shows the photo, film, resolution, last recorded stage and approximate
+Java, native and system memory. Photograph the report before acknowledging it; acknowledgement
+stops watching without retrying. Pending photos remain and starting watching again may retry
+them. A caught out-of-memory error or unexpected application error also stops watching for
+safety. The report is not a crash diagnosis: memory is sampled periodically, and a camera
+restart may occur when no attempt is active. Android logs may contain more information.
 New watch jobs are recorded in app-private storage before processing. If the app or camera is
-interrupted, starting watching again retries recorded photos when their source files are available.
+interrupted during an attempt, review and acknowledge the safety report before restarting
+watching; recorded photos are then eligible for retry when their source files are available.
 If a previous output exists, Darkroom keeps it and writes recovery to a different 8.3 DRK name;
 an interrupted image may therefore remain in the viewer. Jobs saved by older versions cannot be
 recovered this way. Removing app data also removes the pending-job journal.
