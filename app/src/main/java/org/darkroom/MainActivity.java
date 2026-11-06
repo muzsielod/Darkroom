@@ -94,6 +94,16 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        ProcessingGate.setForeground(true);
+    }
+
+    @Override protected void onPause() {
+        ProcessingGate.setForeground(false);
+        super.onPause();
+    }
+
     private boolean hasStoragePermission() {
         return Build.VERSION.SDK_INT < 23
                 || (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
@@ -140,14 +150,25 @@ public class MainActivity extends Activity {
         homeView = v;
         v.setStocks(stocks, indexOfStock());
         v.setListener(new CameraBackView.Listener() {
-            public void onIndexChanged(int i) {
+            public boolean onIndexChanged(int i) {
+                if (WatchService.running) {
+                    Toast.makeText(MainActivity.this, "Finish pending photos, then stop watching to change film", Toast.LENGTH_LONG).show();
+                    return false;
+                }
                 stock = stocks.get(i);
                 Prefs.setStock(MainActivity.this, stock.id);
                 settings = Prefs.settings(MainActivity.this, stock);
+                return true;
             }
             public void onSelect(int i) { startWatching(); }
             public void onOptions(int i) { showSettings(); slideIn(-1f); }
-            public void onFiles(int i) { showBrowse(0); slideIn(1f); }
+            public void onFiles(int i) {
+                if (WatchService.running) {
+                    Toast.makeText(MainActivity.this, "Stop watching before developing selected files", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showBrowse(0); slideIn(1f);
+            }
         });
         setContentView(v);
         v.requestFocus();

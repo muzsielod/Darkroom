@@ -30,7 +30,7 @@ import java.util.Random;
  */
 public class CameraBackView extends View {
     public interface Listener {
-        void onIndexChanged(int index);
+        boolean onIndexChanged(int index);
         void onSelect(int index);
         void onOptions(int index);
         void onFiles(int index);
@@ -270,8 +270,9 @@ public class CameraBackView extends View {
         final int n = stocks.size();
         if (n < 2) { animateTo(0, 0, null); return; }
         animateTo(dir > 0 ? -getWidth() : getWidth(), 0, new Runnable() { public void run() {
-            index = (index + dir + n) % n; offX = 0; offY = 0;
-            if (listener != null) listener.onIndexChanged(index);
+            int next = (index + dir + n) % n;
+            if (listener == null || listener.onIndexChanged(next)) index = next;
+            offX = 0; offY = 0;
             invalidate();
         } });
     }

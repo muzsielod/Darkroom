@@ -6,9 +6,10 @@ camera into `DRKxxxxx.JPG` with a film look. Slow on purpose, but easy on the ha
 RAW decoding was tried and dropped: the camera runs out of memory on 24 MP files and restarts.
 Shoot RAW+JPEG instead; you keep the ARW, the original JPEG and get the DRK file as a third.
 
-**Status:** the film look includes colour-noise removal (chroma only, grain and detail kept, edges
-protected), tone curve and colour per stock, halation glow and grain. JPEGs are developed at full
-size in strips (or half size, see Options). Known gaps: no EXIF is copied, and portrait orientation
+**Status:** the film look includes optional colour-noise removal (chroma only, grain and detail kept, edges
+protected), tone curve and colour per stock, halation glow and grain. JPEGs are developed at half
+size by default (or full size, see Options), in strips. Existing resolution preferences are preserved.
+Known gaps: no EXIF is copied, and portrait orientation
 is not applied yet.
 
 ## Use
@@ -34,8 +35,8 @@ Delete/Back to return. Reopen the viewer to refresh its list. Previews are downs
 alter the saved photographs. Files without a JPEG end marker are reported as incomplete; that
 marker alone does not guarantee that a photo is undamaged.
 In Options, the wheel or Up/Down selects an item, Centre enters a slider (shown in green) so the
-wheel/Left/Right changes its value, Centre again leaves it. "Full resolution" can be turned off for
-about 4x faster, half-size output. Settings are remembered separately for each film. Grain and
+wheel/Left/Right changes its value, Centre again leaves it. "Full resolution" can be turned on
+for larger output with greater processing and memory demands. Settings are remembered separately for each film. Grain and
 halation sliders show actual strength (0 is off); contrast and saturation show 50 for neutral
 and 100 for twice neutral. Black-and-white films remain black and white regardless of saturation.
 H-Tone and S-Tone are adjustments neutral at 50; the detail control is neutral at 50, with
@@ -52,10 +53,20 @@ Its halation slider controls the app's approximate warm glow around bright light
 white balance and the scene's lighting still affect the result.
 If a camera key does nothing, its code is shown briefly on screen ("Key N").
 
-While watching, new JPEGs in DCIM (and its sub-folders) are developed one at a time into an 8.3
+While watching, new JPEGs in DCIM (and its sub-folders) are queued and developed one at a time into an 8.3
 name (`DRK` + last 5 characters of the original name + `.JPG`) next to the original, because the
 camera's card rejects long file names. If the direct file API fails, MediaStore is tried. Incomplete
 output is removed on failure. Files already on the card at start are ignored.
+Developing runs only while the main Darkroom screen is in the foreground. Minimizing or opening
+the viewer interrupts the current attempt at a processing boundary; its incomplete output is
+discarded and it restarts when Darkroom returns. A decode or other operation already underway
+may take time to stop. Keep Darkroom in the foreground until queued photos finish, and avoid
+shooting during development. Film selection is locked for the whole watch session, including
+between photos; finish pending photos and stop watching before changing film or using the manual
+file browser. Stopping before photos finish leaves them in the pending journal for a later watch.
+Developed JPEGs contain a JPEG comment with the film ID, profile revision, slider values and
+output dimensions; an image metadata viewer that supports JPEG comments can read it. Other
+original metadata is not copied.
 Unreadable subfolders are logged rather than shown on the waiting screen. If DCIM itself
 remains unreadable for 30 seconds, the app displays a storage warning.
 Developing each photo includes three one-second pauses between image strips, around the

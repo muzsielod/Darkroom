@@ -42,6 +42,7 @@ public class JpegWriter {
         0xe2,0xe3,0xe4,0xe5,0xe6,0xe7,0xe8,0xe9,0xea,0xf2,0xf3,0xf4,0xf5,0xf6,0xf7,0xf8,0xf9,0xfa };
 
     private final OutputStream os;
+    private final String comment;
     private final int w, h, pw;
     private final int[] qYz = new int[64], qCz = new int[64];
     private final float[] fqY = new float[64], fqC = new float[64];
@@ -53,7 +54,12 @@ public class JpegWriter {
     private int filled, bitBuf, bitCnt, prevY, prevCb, prevCr;
 
     public JpegWriter(OutputStream os, int w, int h, int quality) throws IOException {
+        this(os, w, h, quality, null);
+    }
+
+    public JpegWriter(OutputStream os, int w, int h, int quality, String comment) throws IOException {
         this.os = os; this.w = w; this.h = h; this.pw = (w + 15) & ~15;
+        this.comment = comment;
         for (int i = 0; i < 16; i++) { yP[i] = new float[pw]; cbP[i] = new float[pw]; crP[i] = new float[pw]; }
         int sf = quality < 50 ? 5000 / Math.max(1, quality) : 200 - quality * 2;
         for (int i = 0; i < 64; i++) {
@@ -87,6 +93,11 @@ public class JpegWriter {
     private void header() throws IOException {
         w16(0xFFD8);
         w16(0xFFE0); w16(16); os.write(new byte[] { 'J','F','I','F',0, 1,1, 0, 0,1, 0,1, 0,0 });
+        if (comment != null) {
+            byte[] data = comment.getBytes("UTF-8");
+            if (data.length > 65533) throw new IOException("JPEG comment too long");
+            w16(0xFFFE); w16(data.length + 2); os.write(data);
+        }
         w16(0xFFDB); w16(67); os.write(0); for (int i = 0; i < 64; i++) os.write(qYz[i]);
         w16(0xFFDB); w16(67); os.write(1); for (int i = 0; i < 64; i++) os.write(qCz[i]);
         w16(0xFFC0); w16(17); os.write(8); w16(h); w16(w); os.write(3);

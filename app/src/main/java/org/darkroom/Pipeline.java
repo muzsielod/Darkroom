@@ -27,6 +27,12 @@ import java.util.Locale;
 import java.util.Set;
 
 public class Pipeline {
+    public static final class MemoryException extends IOException {
+        MemoryException(OutOfMemoryError cause) {
+            super("Not enough memory to develop this photo", cause);
+        }
+    }
+
     public interface Progress {
         void onStage(String stage, int percent);
         boolean isCancelled();
@@ -74,9 +80,14 @@ public class Pipeline {
             DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
         if (scratchDir != null) ensureScratchDirectory(scratchDir);
+        checkCancelled(p);
         p.onStage("Reading JPEG", 2);
         int sample = context == null || Prefs.fullRes(context) ? 1 : 2;
-        develop(context, in, out, scratchDir, stock, s, p, out.getName().hashCode(), sample);
+        try {
+            develop(context, in, out, scratchDir, stock, s, p, out.getName().hashCode(), sample);
+        } catch (OutOfMemoryError e) {
+            throw new MemoryException(e);
+        }
     }
 
     private static void develop(Context context, final File src, File out, File scratchDir, FilmStock st,
@@ -136,6 +147,7 @@ public class Pipeline {
             int margin = look.margin();
 
             if (look.wantsGlow()) {
+                checkCancelled(p);
                 p.onStage("Halation", 6);
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
                 bounds.inJustDecodeBounds = true;
@@ -144,24 +156,28 @@ public class Pipeline {
                 o.inSampleSize = 1;
                 while (bounds.outWidth / o.inSampleSize > 800) o.inSampleSize *= 2;
                 Bitmap g = BitmapFactory.decodeFile(glowFile.getAbsolutePath(), o);
-                if (g != null) {
-                    int gw = g.getWidth(), gh = g.getHeight();
-                    int[] px = new int[gw * gh];
+                if (g == null) throw new IOException("Could not decode halation preview");
+                int gw = g.getWidth(), gh = g.getHeight();
+                int[] px;
+                try {
+                    checkCancelled(p);
+                    px = new int[gw * gh];
                     g.getPixels(px, 0, gw, 0, 0, gw, gh);
-                    g.recycle();
-                    look.setGlow(px, gw, gh);
-                }
+                } finally { g.recycle(); }
+                checkCancelled(p);
+                look.setGlow(px, gw, gh);
             }
 
+            checkCancelled(p);
             target = openOutput(context, tmp);
             fo = new BufferedOutputStream(target.stream, 1 << 16);
-            JpegWriter jw = new JpegWriter(fo, W, H, 92);
-            int stripRows = Math.max(8, Math.min(64, 250000 / W)) & ~1; // must stay even
+            JpegWriter jw = new JpegWriter(fo, W, H, 92, filmComment(st, s, W, H));
+            int stripRows = Math.max(8, Math.min(32, 100000 / W)) & ~1; // must stay even
             int[] inBuf = null, outBuf = null;
             int r0 = 0;
             int nextPause = 1;
             while (r0 < H) {
-                if (p.isCancelled()) throw new InterruptedException("Development cancelled");
+                checkCancelled(p);
                 int rows = Math.min(stripRows, H - r0);
                 int top = Math.max(0, r0 - margin), bottom = Math.min(H, r0 + rows + margin);
                 int inRows = bottom - top;
@@ -169,12 +185,13 @@ public class Pipeline {
                     if (inBuf == null || inBuf.length < W * inRows) { inBuf = new int[W * inRows]; outBuf = new int[W * rows]; }
                     source.readRows(top, inRows, inBuf);
                 } catch (OutOfMemoryError e) {
-                    if (stripRows <= 8) throw new IOException("Not enough memory");
+                    if (stripRows <= 8) throw new MemoryException(e);
                     stripRows = Math.max(8, stripRows / 2) & ~1;
                     inBuf = null; outBuf = null;
                     continue;
                 }
                 look.process(inBuf, W, inRows, r0 - top, rows, outBuf, r0);
+                checkCancelled(p);
                 jw.writeRows(outBuf, 0, W, rows);
                 r0 += rows;
                 p.onStage("Film look " + W + "x" + H, 10 + (int) ((long) r0 * 85 / H));
@@ -189,12 +206,15 @@ public class Pipeline {
             }
 
             p.onStage("Saving", 97);
+            checkCancelled(p);
             jw.finish();
             fo.close();
             fo = null;
-            if (!directOutput) copyOutput(context, tmp, out);
+            if (!directOutput) copyOutput(context, tmp, out, p);
             target.complete = true;
             p.onStage("Saving", 100);
+        } catch (MemoryException e) {
+            throw e;
         } catch (IOException e) {
             if (directOutput) {
                 File parent = out.getParentFile();
@@ -232,7 +252,21 @@ public class Pipeline {
                 + ", " + free / (1024 * 1024) + " MiB free): " + cause.getMessage(), cause);
     }
 
-    private static void copyOutput(Context context, File staged, File out) throws IOException {
+    private static void checkCancelled(Progress progress) throws InterruptedException {
+        if (progress.isCancelled()) throw new InterruptedException("Development paused or cancelled");
+    }
+
+    static String filmComment(FilmStock stock, DevelopSettings s, int width, int height) {
+        return "Darkroom film=" + stock.id.replaceAll("[^A-Za-z0-9_.-]", "_")
+                + "; revision=" + stock.profileRevision
+                + "; highlightTone=" + s.highlightTone + "; shadowTone=" + s.shadowTone
+                + "; grain=" + s.grain + "; detail=" + s.detail + "; halation=" + s.halation
+                + "; contrast=" + s.contrast + "; saturation=" + s.saturation
+                + "; highlightRolloff=" + s.highlightRolloff + "; size=" + width + "x" + height;
+    }
+
+    private static void copyOutput(Context context, File staged, File out, Progress progress)
+            throws IOException, InterruptedException {
         File parent = out.getParentFile();
         if (parent == null || !parent.isDirectory()) {
             throw new IOException("Output folder is unavailable: " + parent);
@@ -245,7 +279,10 @@ public class Pipeline {
             output = new BufferedOutputStream(target.stream, 1 << 16);
             byte[] buf = new byte[1 << 16];
             int n;
-            while ((n = in.read(buf)) != -1) output.write(buf, 0, n);
+            while ((n = in.read(buf)) != -1) {
+                checkCancelled(progress);
+                output.write(buf, 0, n);
+            }
             output.flush();
             output.close();
             output = null;

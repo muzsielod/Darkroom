@@ -49,14 +49,31 @@ public class DevelopQueue extends Thread {
                 final int idx = i;
                 final File f = files.get(i);
                 try {
-                    Pipeline.process(context, f, Pipeline.outputFor(f), scratchDir, stock, settings,
-                        new Pipeline.Progress() {
-                        public void onStage(final String stage, final int pct) {
+                    while (!cancelled) {
+                        final long generation = ProcessingGate.awaitForeground(new ProcessingGate.Cancellation() {
+                            public boolean isCancelled() { return cancelled; }
+                        });
+                        try {
+                            synchronized (Pipeline.class) {
+                                if (cancelled || ProcessingGate.interrupted(generation)) {
+                                    throw new InterruptedException("Processing paused");
+                                }
+                                Pipeline.process(context, f, Pipeline.unusedOutputFor(f), scratchDir, stock, settings,
+                                    new Pipeline.Progress() {
+                                    public void onStage(final String stage, final int pct) {
+                                        ui.post(new Runnable() { public void run() {
+                                            listener.onProgress(idx, n, f.getName(), stage, pct); } });
+                                    }
+                                    public boolean isCancelled() { return cancelled || ProcessingGate.interrupted(generation); }
+                                });
+                            }
+                            break;
+                        } catch (InterruptedException e) {
+                            if (cancelled || Thread.currentThread().isInterrupted()) throw e;
                             ui.post(new Runnable() { public void run() {
-                                listener.onProgress(idx, n, f.getName(), stage, pct); } });
+                                listener.onProgress(idx, n, f.getName(), "Paused - return to Darkroom", 0); } });
                         }
-                        public boolean isCancelled() { return cancelled; }
-                    });
+                    }
                 } catch (final IOException e) {
                     failures++;
                     lastError = f.getName() + ": " + e.getMessage();

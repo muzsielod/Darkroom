@@ -39,8 +39,10 @@ public class FilmLook {
         for (int d = 0; d < 256; d++) wl[d] = (int) (256 * Math.exp(-d * d / (2 * sigL * sigL)));
         for (int d = 0; d < 511; d++) wc[d] = (int) (256 * Math.exp(-d * d / (2 * sigC * sigC)));
         int hwid = (imgW + 1) >> 1;
-        this.xa = new int[imgW]; this.xb = new int[imgW]; this.xw = new int[imgW];
-        for (int x = 0; x < imgW; x++) {
+        this.xa = rh > 0 ? new int[imgW] : null;
+        this.xb = rh > 0 ? new int[imgW] : null;
+        this.xw = rh > 0 ? new int[imgW] : null;
+        for (int x = 0; rh > 0 && x < imgW; x++) {
             int a = (x - 1) >> 1;
             xa[x] = Math.max(0, Math.min(hwid - 1, a)); xb[x] = Math.max(0, Math.min(hwid - 1, a + 1));
             xw[x] = (x & 1) == 0 ? 192 : 64;
@@ -236,12 +238,14 @@ public class FilmLook {
                     r = clamp(r + delta); g = clamp(g + delta); b = clamp(b + delta);
                 }
 
-                lum = (77 * r + 151 * g + 28 * b) >> 8;
-                int shadow = toneWeight(160 - lum);
-                int highlight = toneWeight(lum - 64);
-                int toneDelta = ((shadowTone - 50) * 160 * shadow
-                        + (highlightTone - 50) * 160 * highlight) >> 16;
-                r = clamp(r + toneDelta); g = clamp(g + toneDelta); b = clamp(b + toneDelta);
+                if (shadowTone != 50 || highlightTone != 50) {
+                    lum = (77 * r + 151 * g + 28 * b) >> 8;
+                    int shadow = shadowTone == 50 ? 0 : toneWeight(160 - lum);
+                    int highlight = highlightTone == 50 ? 0 : toneWeight(lum - 64);
+                    int toneDelta = ((shadowTone - 50) * 160 * shadow
+                            + (highlightTone - 50) * 160 * highlight) >> 16;
+                    r = clamp(r + toneDelta); g = clamp(g + toneDelta); b = clamp(b + toneDelta);
+                }
 
                 if (glow != null) {
                     int xa = gx1[x], xb = gx2[x], wx = gwx[x];

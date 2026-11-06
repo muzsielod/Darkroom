@@ -183,20 +183,28 @@ public class WatchService extends Service {
                 status = "Developing " + f.getName();
                 percent = 0;
                 try {
-                    for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                    final FilmStock jobStock = Prefs.stock(this);
+                    final DevelopSettings jobSettings = Prefs.settings(this, jobStock);
+                    for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
+                        status = "Return to Darkroom to develop " + f.getName();
+                        final long generation = ProcessingGate.awaitForeground(new ProcessingGate.Cancellation() {
+                            public boolean isCancelled() { return stop; }
+                        });
                         try {
                             File output;
                             synchronized (Pipeline.class) {
                                 if (stop) throw new InterruptedException("Watching stopped");
                                 output = Pipeline.unusedOutputFor(f);
                                 Pipeline.process(this, f, output, getExternalCacheDir(),
-                                    Prefs.stock(this), Prefs.settings(this),
+                                    jobStock, jobSettings,
                                     new Pipeline.Progress() {
                                         public void onStage(String stage, int pct) {
                                             status = "Developing " + f.getName() + " - " + stage;
                                             percent = pct;
                                         }
-                                        public boolean isCancelled() { return stop; }
+                                        public boolean isCancelled() {
+                                            return stop || ProcessingGate.interrupted(generation);
+                                        }
                                     });
                             }
                             journal.remove(f.getAbsolutePath());
@@ -207,13 +215,17 @@ public class WatchService extends Service {
                             done++;
                             last = output.getName();
                             break;
+                        } catch (InterruptedException e) {
+                            if (stop || Thread.currentThread().isInterrupted()) throw e;
+                            status = "Paused - return to Darkroom";
                         } catch (IOException e) {
                             Log.w("Darkroom", "Attempt " + attempt + " failed for " + f.getName(), e);
-                            if (attempt == MAX_ATTEMPTS) {
+                            if (attempt == MAX_ATTEMPTS || e instanceof Pipeline.MemoryException) {
                                 lastError = "Error on " + f.getName() + ": " + e.getMessage();
                                 break;
                             }
                             status = "Waiting to retry " + f.getName() + ": " + e.getMessage();
+                            attempt++;
                             Thread.sleep(RETRY_DELAY_MS);
                         }
                     }

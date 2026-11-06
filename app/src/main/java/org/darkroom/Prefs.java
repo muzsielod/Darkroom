@@ -57,6 +57,6 @@ public class Prefs {
         if (!saved) throw new IllegalStateException("Could not save film settings for " + stock.id);
     }
 
-    public static boolean fullRes(Context c) { return sp(c).getBoolean("fullres", true); }
+    public static boolean fullRes(Context c) { return sp(c).getBoolean("fullres", false); }
     public static void setFullRes(Context c, boolean v) { sp(c).edit().putBoolean("fullres", v).commit(); }
 }
