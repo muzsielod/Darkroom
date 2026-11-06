@@ -161,6 +161,16 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("Darkroom")
             .setMessage("Exit the app or keep it running minimized?")
+            .setOnKeyListener(new DialogInterface.OnKeyListener() {
+                public boolean onKey(DialogInterface dialog, int keyCode, KeyEvent event) {
+                    if (!isShutterKey(event)) return false;
+                    if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                        dialog.dismiss();
+                        minimizeForShutter();
+                    }
+                    return true;
+                }
+            })
             .setPositiveButton("Exit", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int which) {
                     stopService(new Intent(MainActivity.this, WatchService.class));
@@ -324,7 +334,23 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private static boolean isShutterKey(KeyEvent event) {
+        return event.getKeyCode() == KeyEvent.KEYCODE_UNKNOWN
+            && (event.getScanCode() == 516 || event.getScanCode() == 517);
+    }
+
+    private void minimizeForShutter() {
+        if (screen == SETTINGS) Prefs.save(this, settings);
+        moveTaskToBack(true);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isShutterKey(event)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                minimizeForShutter();
+            }
+            return true;
+        }
         int key = effectiveKey(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (isBackKey(key)) {
@@ -393,7 +419,7 @@ public class MainActivity extends Activity {
         ((ProgressBar) findViewById(R.id.bar)).setProgress(WatchService.percent);
         ((TextView) findViewById(R.id.summary)).setText("Developed: " + WatchService.done
             + (WatchService.last.length() > 0 ? "\nLast: " + WatchService.last : "")
-            + "\n" + WatchService.info);
+            + (WatchService.info.length() > 0 ? "\n" + WatchService.info : ""));
     }
 
     // ---------- Manual: browse + progress ----------

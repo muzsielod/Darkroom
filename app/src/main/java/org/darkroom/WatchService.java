@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.IBinder;
+import android.util.Log;
 
 import java.io.File;
 import java.io.IOException;
@@ -37,6 +38,7 @@ public class WatchService extends Service {
     private final Handler h = new Handler();
     private final BlockingQueue<File> queue = new LinkedBlockingQueue<File>();
     private final Set<String> seen = new HashSet<String>();
+    private final Set<String> unreadableFolders = new HashSet<String>();
     private final Map<String, Long> sizes = new HashMap<String, Long>();
     private volatile boolean stop;
     private Thread worker;
@@ -50,7 +52,7 @@ public class WatchService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
-        running = true; stop = false; done = 0; percent = 0; last = "";
+        running = true; stop = false; done = 0; percent = 0; last = ""; info = "";
         status = "Waiting for new photos";
         if (Build.VERSION.SDK_INT >= 26) ForegroundHelper.start(this);
         scan(true); // everything already on the card is ignored
@@ -77,10 +79,15 @@ public class WatchService extends Service {
 
     private void scan(boolean baseline) {
         List<File> ds = dirs();
-        int unreadable = 0;
+        Set<String> unreadable = new HashSet<String>();
         for (File d : ds) {
             File[] files = d.listFiles();
-            if (files == null) { unreadable++; continue; }
+            if (files == null) {
+                String path = d.getAbsolutePath();
+                unreadable.add(path);
+                if (!unreadableFolders.contains(path)) Log.w("Darkroom", "Cannot read photo folder: " + path);
+                continue;
+            }
             for (File f : files) {
                 if (!f.isFile() || !wanted(f.getName())) continue;
                 String path = f.getAbsolutePath();
@@ -95,8 +102,10 @@ public class WatchService extends Service {
                 } else sizes.put(path, Long.valueOf(len));
             }
         }
-        if (unreadable > 0) info = "Cannot read " + unreadable + " folder(s) in DCIM (missing folder or no storage permission)";
-        else if (baseline) info = "Watching " + ds.size() + " folder(s) in DCIM. Ignoring " + seen.size() + " files already there.";
+        unreadableFolders.clear();
+        unreadableFolders.addAll(unreadable);
+        info = unreadable.contains(ds.get(0).getAbsolutePath())
+            ? "Cannot read DCIM: check the card and storage permission." : "";
     }
 
     private void work() {

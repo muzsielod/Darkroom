@@ -23,6 +23,7 @@ name on a label strip below. Every film in `FilmStock.defaults()` is one slide, 
 | Up | Swipe up | Pick existing JPEGs (browser is limited to DCIM) and develop them |
 | MENU | | Start watching and minimize from home |
 | Delete / Back | | Go back one screen; on the home screen asks Exit or Minimize |
+| Shutter half/full press | | Minimize the app without stopping an active watcher |
 
 Menus and lists scroll with the wheel / arrows (and a trackball-style wheel if the camera sends one).
 In Options, the wheel or Up/Down selects an item, Centre enters a slider (shown in green) so the
@@ -35,6 +36,8 @@ While watching, new JPEGs in DCIM (and its sub-folders) are developed one at a t
 name (`DRK` + last 5 characters of the original name + `.JPG`) next to the original, because the
 camera's card rejects long file names. If the direct file API fails, MediaStore is tried. Incomplete
 output is removed on failure. Files already on the card at start are ignored.
+Unreadable subfolders are logged rather than shown on the waiting screen; if DCIM itself
+cannot be read, the app displays a warning.
 
 ## Build
 Open this repository root in Android Studio, or build with JDK 17 and Gradle 7.5.1:
