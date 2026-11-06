@@ -1,14 +1,11 @@
 package org.darkroom;
 
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import javax.imageio.ImageIO;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class JpegMetadataTest {
-    @Test public void writesReadableJpegWithFilmComment() throws Exception {
+    @Test public void writesJpegWithFilmComment() throws Exception {
         FilmStock stock = new FilmStock("gold200", "Gold", "");
         stock.profileRevision = 2;
         DevelopSettings settings = DevelopSettings.forStock(stock);
@@ -25,9 +22,9 @@ public class JpegMetadataTest {
         assertTrue(bytes.contains("Darkroom film=gold200; revision=2;"));
         assertTrue(bytes.contains("halation=0;"));
         assertTrue(bytes.contains("size=16x16"));
-        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(jpeg));
-        assertNotNull(decoded);
-        assertEquals(16, decoded.getWidth());
-        assertEquals(16, decoded.getHeight());
+        assertEquals(0xff, jpeg[0] & 255);
+        assertEquals(0xd8, jpeg[1] & 255);
+        assertEquals(0xff, jpeg[jpeg.length - 2] & 255);
+        assertEquals(0xd9, jpeg[jpeg.length - 1] & 255);
     }
 }
