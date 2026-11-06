@@ -352,13 +352,13 @@ public class WatchService extends Service {
             Log.e("Darkroom", "Could not update processing diagnostic");
             lastError = "Could not update processing diagnostic";
         }
+    }
 
-        private void updateFailure(String message) {
-            SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
-            String details = diagnostics.getString("active", "");
-            if (!saveAttempt(details + "; " + message)) {
-                Log.e("Darkroom", "Could not record processing failure");
-            }
+    private void updateFailure(String message) {
+        SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
+        String details = diagnostics.getString("active", "");
+        if (!saveAttempt(details + "; " + message)) {
+            Log.e("Darkroom", "Could not record processing failure");
         }
     }
 
