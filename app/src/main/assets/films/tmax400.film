@@ -4,6 +4,7 @@ profileRevision=1
 name=T-Max 400
 description=Black and white, smooth tones, fine grain
 logo=T
+artwork=tmax400
 accent=D4D4D4
 bw=true
 contrast=1.10

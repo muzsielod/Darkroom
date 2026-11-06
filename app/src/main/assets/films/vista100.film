@@ -4,6 +4,7 @@ profileRevision=1
 name=Vista 100
 description=Soft colour, gentle warmth, fine grain
 logo=V
+artwork=vista100
 accent=D55E37
 contrast=1.00
 highlightRolloff=25

@@ -4,6 +4,7 @@ profileRevision=1
 name=ColorPlus 200
 description=Warm, natural colour and soft highlights
 logo=CP
+artwork=colorplus200
 accent=E4A73B
 contrast=1.04
 highlightRolloff=25

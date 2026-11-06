@@ -34,6 +34,7 @@ public class FilmStock {
     public int profileRevision = 1;
     public int order = 100;          // position in the film carousel
     public String logo;              // short text shown in the logo badge (1-3 characters)
+    public String artwork;           // optional built-in card artwork
     public int accent = 0xFFC8A04A;  // colour of the film box card
 
     public FilmStock(String id, String name, String description) {
@@ -106,6 +107,7 @@ public class FilmStock {
             s.highlightRolloff = (int) rolloff;
             String logo = p.getProperty("logo");
             if (logo != null && logo.trim().length() > 0) s.logo = logo.trim();
+            s.artwork = p.getProperty("artwork", "").trim();
             String accent = p.getProperty("accent");
             if (accent != null) s.accent = 0xFF000000 | (int) Long.parseLong(accent.trim(), 16);
             for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) l.remove(i--); // card files override built-ins

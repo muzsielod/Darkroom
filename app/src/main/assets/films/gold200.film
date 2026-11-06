@@ -4,6 +4,7 @@ profileRevision=1
 name=Gold 200
 description=Warm golden colour, natural skin tones
 logo=G
+artwork=gold200
 accent=E8B028
 contrast=1.08
 highlightRolloff=20

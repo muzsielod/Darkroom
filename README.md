@@ -12,8 +12,10 @@ size in strips (or half size, see Options). Known gaps: no EXIF is copied, and p
 is not applied yet.
 
 ## Use
-The home screen looks like the back of a film camera: a film-box card with the logo in the middle and the
-name on a label strip below. Each loaded film is one slide, in an endless loop.
+The home screen looks like the back of a film camera: built-in films have original,
+film-inspired card artwork, with the name on a label strip below. Custom films retain
+their text badge unless they select a built-in artwork. Each loaded film is one slide,
+in an endless loop.
 
 | Navigation wheel (camera) | Touch (phone/tablet) | Action |
 |---|---|---|
@@ -111,6 +113,9 @@ to reset that film's saved sliders to its new defaults. Changing other propertie
 increasing it preserves saved sliders. The files are read when the app process starts
 and cached: restart the camera after changing files to ensure they reload. Invalid files
 may be skipped without an on-screen error.
+
+Optionally set `artwork` to a built-in film ID to reuse its card illustration. Missing or
+unrecognized artwork uses the `logo` text badge instead.
 
 Custom films on this Sony camera have not yet been verified. In particular, its card interface
 has rejected some long filenames; the required four-character `.film` extension and folder

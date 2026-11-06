@@ -42,6 +42,7 @@ public class CameraBackView extends View {
 
     private final Paint p = new Paint();
     private final RectF r = new RectF();
+    private final FilmCardArtwork artwork = new FilmCardArtwork();
     private final float density, slop;
     private Bitmap leather;
 
@@ -177,13 +178,14 @@ public class CameraBackView extends View {
             r.set(x, ct + (bh - ph) / 2, x + pw, ct + (bh + ph) / 2); c.drawRoundRect(r, pw * 0.25f, pw * 0.25f, p);
             r.set(x, cb - bh + (bh - ph) / 2, x + pw, cb - bh + (bh + ph) / 2); c.drawRoundRect(r, pw * 0.25f, pw * 0.25f, p);
         }
-        // logo badge
-        float ccy = (ct + cb) / 2, R = cardH * 0.27f;
-        fill(0xFF101010); c.drawCircle(cx, ccy, R, p);
-        stroke(0xFFEFE6CF, Math.max(2f, R * 0.07f)); c.drawCircle(cx, ccy, R * 0.86f, p);
-        String logo = st.logo == null ? "" : st.logo;
-        float ls = logo.length() <= 1 ? R * 1.25f : (logo.length() == 2 ? R * 0.95f : R * 0.72f);
-        textMid(c, logo, cx, ccy, ls, mix(st.accent, 0xFFFFFFFF, 0.25f), Typeface.DEFAULT_BOLD);
+        if (!artwork.draw(c, st.artwork, cl + 1, ct + bh, cr - 1, cb - bh)) {
+            float ccy = (ct + cb) / 2, R = cardH * 0.27f;
+            fill(0xFF101010); c.drawCircle(cx, ccy, R, p);
+            stroke(0xFFEFE6CF, Math.max(2f, R * 0.07f)); c.drawCircle(cx, ccy, R * 0.86f, p);
+            String logo = st.logo == null ? "" : st.logo;
+            float ls = logo.length() <= 1 ? R * 1.25f : (logo.length() == 2 ? R * 0.95f : R * 0.72f);
+            textMid(c, logo, cx, ccy, ls, mix(st.accent, 0xFFFFFFFF, 0.25f), Typeface.DEFAULT_BOLD);
+        }
         // embossed label strip with the name
         String name = st.name;
         float ts = labelH * 0.56f;
