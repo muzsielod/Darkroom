@@ -29,7 +29,7 @@ public class FilmLook {
     public FilmLook(FilmStock st, DevelopSettings s, int seed, int imgW, int imgH) {
         this.bw = st.bw;
         this.imgW = imgW; this.imgH = imgH; this.seed = seed;
-        this.sat = (int) (st.sat * 256);
+        this.sat = s.saturation * 256 / 50;
         int denoise = Math.max(0, 50 - s.detail) * 2;
         this.sharpAmt = Math.max(0, s.detail - 50) * 2;
         this.rh = denoise > 0 ? 1 + denoise * 3 / 100 : 0; // half-resolution radius (1..4)
@@ -47,9 +47,9 @@ public class FilmLook {
         }
         this.highlightTone = s.highlightTone;
         this.shadowTone = s.shadowTone;
-        this.grainAmt = (int) (st.grain * s.grain / 100.0 * 48);
+        this.grainAmt = s.grain * 48 / 100;
         this.gsize = Math.max(1, st.grainSize);
-        this.glowAmt = (int) (st.halation * s.halation / 100.0 * 3000);
+        this.glowAmt = s.halation * 3000 / 100;
         double[] g = { st.gammaR, st.gammaG, st.gammaB };
         double[] sh = { st.shadowR, st.shadowG, st.shadowB };
         double[] hi = { st.highR, st.highG, st.highB };
@@ -57,7 +57,7 @@ public class FilmLook {
         for (int c = 0; c < 3; c++) {
             for (int i = 0; i < 256; i++) {
                 double t = i / 255.0;
-                t = 0.5 + (t - 0.5) * st.contrast;
+                t = 0.5 + (t - 0.5) * (s.contrast / 50.0);
                 t = Math.max(0, Math.min(1, t));
                 t = st.black + t * (st.white - st.black);
                 double v = Math.pow(t, g[c]) + sh[c] * (1 - t) + hi[c] * t;

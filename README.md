@@ -33,8 +33,12 @@ alter the saved photographs. Files without a JPEG end marker are reported as inc
 marker alone does not guarantee that a photo is undamaged.
 In Options, the wheel or Up/Down selects an item, Centre enters a slider (shown in green) so the
 wheel/Left/Right changes its value, Centre again leaves it. "Full resolution" can be turned off for
-about 4x faster, half-size output. H-Tone and S-Tone are neutral at 50; the detail control is neutral
-at 50, with chroma denoise below and sharpening above. Halation is off by default.
+about 4x faster, half-size output. Settings are remembered separately for each film. Grain and
+halation sliders show actual strength (0 is off); contrast and saturation show 50 for neutral
+and 100 for twice neutral. Black-and-white films remain black and white regardless of saturation.
+H-Tone and S-Tone are adjustments neutral at 50; the detail control is neutral at 50, with
+chroma denoise below and sharpening above. Existing global settings are used as the starting
+point for each film, with grain and halation translated to effective strengths and rounded.
 If a camera key does nothing, its code is shown briefly on screen ("Key N").
 
 While watching, new JPEGs in DCIM (and its sub-folders) are developed one at a time into an 8.3
@@ -87,8 +91,9 @@ halation=0.30
 
 `contrast` and `sat` control contrast and saturation (1 is neutral), `black` and `white`
 set the output tone range, and channel gamma values below 1 brighten that channel.
-`grain` and `halation` set the stock's base effect strengths; the app's sliders adjust
-them. Set `bw=true` for black and white. The files are read when the app process starts
+`grain` and `halation` set the stock's base effect strengths, combined with the previous
+global settings when deriving a film's initial slider values. Set `bw=true` for black and white.
+Once a film's settings are saved, those values take precedence. The files are read when the app process starts
 and cached: restart the camera after changing files to ensure they reload. Invalid files
 may be skipped without an on-screen error.
 

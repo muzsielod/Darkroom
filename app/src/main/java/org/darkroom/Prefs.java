@@ -18,21 +18,36 @@ public class Prefs {
     public static void setStock(Context c, String id) { sp(c).edit().putString("stock", id).commit(); }
 
     public static DevelopSettings settings(Context c) {
+        return settings(c, stock(c));
+    }
+
+    public static DevelopSettings settings(Context c, FilmStock stock) {
         SharedPreferences p = sp(c);
-        DevelopSettings s = new DevelopSettings();
-        s.highlightTone = p.getInt("highlightTone", s.highlightTone);
-        s.shadowTone = p.getInt("shadowTone", s.shadowTone);
-        s.grain = p.getInt("grain", s.grain);
-        s.detail = p.contains("detail") ? p.getInt("detail", s.detail)
+        DevelopSettings legacy = new DevelopSettings();
+        legacy.highlightTone = p.getInt("highlightTone", legacy.highlightTone);
+        legacy.shadowTone = p.getInt("shadowTone", legacy.shadowTone);
+        legacy.grain = p.getInt("grain", legacy.grain);
+        legacy.detail = p.contains("detail") ? p.getInt("detail", legacy.detail)
             : Math.max(0, 50 - p.getInt("denoise", 0) / 2);
-        s.halation = p.getInt("halation", s.halation);
-        if (p.getInt("settingsVersion", 0) < 1 && s.halation == 25) s.halation = 0;
+        legacy.halation = p.getInt("halation", legacy.halation);
+        if (p.getInt("settingsVersion", 0) < 1 && legacy.halation == 25) legacy.halation = 0;
+        DevelopSettings s = DevelopSettings.forStock(stock, legacy);
+        String prefix = "film." + stock.id + ".";
+        s.highlightTone = p.getInt(prefix + "highlightTone", s.highlightTone);
+        s.shadowTone = p.getInt(prefix + "shadowTone", s.shadowTone);
+        s.grain = p.getInt(prefix + "grain", s.grain);
+        s.detail = p.getInt(prefix + "detail", s.detail);
+        s.halation = p.getInt(prefix + "halation", s.halation);
+        s.contrast = p.getInt(prefix + "contrast", s.contrast);
+        s.saturation = p.getInt(prefix + "saturation", s.saturation);
         return s;
     }
     public static void save(Context c, DevelopSettings s) {
-        sp(c).edit().putInt("highlightTone", s.highlightTone).putInt("shadowTone", s.shadowTone)
-            .putInt("grain", s.grain).putInt("detail", s.detail).putInt("halation", s.halation)
-            .putInt("settingsVersion", 1).remove("denoise").remove("strength").commit();
+        String prefix = "film." + stock(c).id + ".";
+        sp(c).edit().putInt(prefix + "highlightTone", s.highlightTone)
+            .putInt(prefix + "shadowTone", s.shadowTone).putInt(prefix + "grain", s.grain)
+            .putInt(prefix + "detail", s.detail).putInt(prefix + "halation", s.halation)
+            .putInt(prefix + "contrast", s.contrast).putInt(prefix + "saturation", s.saturation).commit();
     }
 
     public static boolean fullRes(Context c) { return sp(c).getBoolean("fullres", true); }

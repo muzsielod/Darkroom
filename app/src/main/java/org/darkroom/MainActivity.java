@@ -45,16 +45,18 @@ public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
     private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
-        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.fullres, R.id.start, R.id.back
+        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.fullres, R.id.start, R.id.back
     };
-    private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4 };
-    private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4 };
+    private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6 };
+    private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6 };
     private static final String[] SLIDER_NAMES = {
         "Highlight Tone (H-Tone, 50 neutral)",
         "Shadow Tone (S-Tone, 50 neutral)",
         "Grain Effect (0 off)",
         "Sharpness & Noise Reduction (50 neutral; below = denoise, above = sharpen)",
-        "Halation (0 off)"
+        "Halation (0 off)",
+        "Contrast (50 neutral)",
+        "Saturation (50 neutral; B&W stays B&W)"
     };
     private static final int WHITE = 0xFFFFFFFF, ORANGE = 0xFFFFB52E, GREEN = 0xFF66FF66;
 
@@ -140,6 +142,7 @@ public class MainActivity extends Activity {
             public void onIndexChanged(int i) {
                 stock = stocks.get(i);
                 Prefs.setStock(MainActivity.this, stock.id);
+                settings = Prefs.settings(MainActivity.this, stock);
             }
             public void onSelect(int i) { startWatching(); }
             public void onOptions(int i) { showSettings(); slideIn(-1f); }
@@ -206,7 +209,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.screen_settings);
         ((TextView) findViewById(R.id.title)).setText(stock.name + " - options");
         int[] values = { settings.highlightTone, settings.shadowTone, settings.grain, settings.detail,
-            settings.halation };
+            settings.halation, settings.contrast, settings.saturation };
         for (int i = 0; i < SLIDER_IDS.length; i++) bind(i, values[i]);
         CheckBox cb = (CheckBox) findViewById(R.id.fullres);
         cb.setChecked(Prefs.fullRes(this));
@@ -252,7 +255,9 @@ public class MainActivity extends Activity {
                 else if (which == 1) settings.shadowTone = v;
                 else if (which == 2) settings.grain = v;
                 else if (which == 3) settings.detail = v;
-                else settings.halation = v;
+                else if (which == 4) settings.halation = v;
+                else if (which == 5) settings.contrast = v;
+                else settings.saturation = v;
                 refreshSliderLabel(which);
             }
             public void onStartTrackingTouch(SeekBar s) {}
