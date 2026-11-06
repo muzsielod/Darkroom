@@ -288,24 +288,25 @@ public class WatchService extends Service {
                 releaseIfIdle();
             }
 
-            private void recordAttempt(File file, FilmStock stock) throws IOException {
-                Runtime runtime = Runtime.getRuntime();
-                String details = file.getName() + ", film " + stock.id
-                        + ", " + (Prefs.fullRes(this) ? "full" : "half") + " resolution"
-                        + ", Java heap used " + (runtime.totalMemory() - runtime.freeMemory()) / 1048576
-                        + " MiB, max " + runtime.maxMemory() / 1048576 + " MiB";
-                if (!getSharedPreferences("processing-diagnostics", MODE_PRIVATE).edit()
-                        .putString("active", details).commit()) throw new IOException("Cannot record processing diagnostic");
-                Log.i("Darkroom", "Development started: " + details);
-            }
-
-            private void clearAttempt() {
-                if (!getSharedPreferences("processing-diagnostics", MODE_PRIVATE).edit().remove("active").commit()) {
-                    Log.e("Darkroom", "Could not clear processing diagnostic");
-                    lastError = "Could not clear processing diagnostic";
-                }
-            }
             if (journal != null) journal.close();
+        }
+    }
+
+    private void recordAttempt(File file, FilmStock stock) throws IOException {
+        Runtime runtime = Runtime.getRuntime();
+        String details = file.getName() + ", film " + stock.id
+                + ", " + (Prefs.fullRes(this) ? "full" : "half") + " resolution"
+                + ", Java heap used " + (runtime.totalMemory() - runtime.freeMemory()) / 1048576
+                + " MiB, max " + runtime.maxMemory() / 1048576 + " MiB";
+        if (!getSharedPreferences("processing-diagnostics", MODE_PRIVATE).edit()
+                .putString("active", details).commit()) throw new IOException("Cannot record processing diagnostic");
+        Log.i("Darkroom", "Development started: " + details);
+    }
+
+    private void clearAttempt() {
+        if (!getSharedPreferences("processing-diagnostics", MODE_PRIVATE).edit().remove("active").commit()) {
+            Log.e("Darkroom", "Could not clear processing diagnostic");
+            lastError = "Could not clear processing diagnostic";
         }
     }
 
