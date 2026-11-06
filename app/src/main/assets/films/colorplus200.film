@@ -1,0 +1,24 @@
+# Kodak ColorPlus 200 inspired: gentle warmth, natural colour and fine grain.
+order=5
+profileRevision=1
+name=ColorPlus 200
+description=Warm, natural colour and soft highlights
+logo=CP
+accent=E4A73B
+contrast=1.04
+highlightRolloff=25
+black=0.025
+white=0.99
+sat=1.04
+gammaR=0.98
+gammaG=1.00
+gammaB=1.03
+shadowR=0.004
+shadowG=0.003
+shadowB=0.002
+highR=0.008
+highG=0.004
+highB=-0.006
+grain=0.45
+grainSize=1
+halation=0.25
