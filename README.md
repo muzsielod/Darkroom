@@ -43,6 +43,10 @@ Highlight Rolloff is separate from H-Tone: 0 disables the shoulder, and higher v
 compress bright tones more strongly. Each built-in film has an initial value and remembers
 its own adjustment. It cannot recover highlight detail already clipped in the camera JPEG;
 these initial film-specific values are starting points, not calibrated film measurements.
+The 800T-inspired stock is a cool-toned starting point for night and mixed-light scenes.
+Its halation slider may start at 0 depending on previous settings; raise it gently to add
+the app's approximate warm glow around bright lights. Camera white balance and the scene's
+lighting still affect the result.
 If a camera key does nothing, its code is shown briefly on screen ("Key N").
 
 While watching, new JPEGs in DCIM (and its sub-folders) are developed one at a time into an 8.3
@@ -71,7 +75,7 @@ The app loads built-in `.film` files and also looks for files ending in lowercas
 `Darkroom/films` under the external-storage root. For example, copy a text file named
 `myfilm.film` into that folder using a computer or card reader. The file name before `.film`
 is the film ID; a card file with the same ID as a built-in replaces it. The built-in IDs are
-`gold200`, `tmax400`, and `portra400`.
+`gold200`, `tmax400`, `portra400`, and `cine800t`.
 
 For example:
 
