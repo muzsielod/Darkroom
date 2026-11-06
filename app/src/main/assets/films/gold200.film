@@ -1,23 +1,23 @@
-# Kodak Gold 200 inspired: warm, saturated, golden highlights, fine grain.
+# Kodak Gold 200 inspired: restrained warmth, golden highlights, fine grain.
 order=1
 name=Gold 200
-description=Warm golden colour, punchy and sunny
+description=Warm golden colour, natural skin tones
 logo=G
 accent=E8B028
 contrast=1.08
 highlightRolloff=20
 black=0.02
 white=0.985
-sat=1.14
-gammaR=0.93
+sat=1.08
+gammaR=0.97
 gammaG=0.99
-gammaB=1.10
-shadowR=0.010
+gammaB=1.04
+shadowR=0.006
 shadowG=0.004
 shadowB=0.000
-highR=0.020
-highG=0.012
-highB=-0.025
+highR=0.010
+highG=0.006
+highB=-0.008
 grain=0.45
 grainSize=1
 halation=0.35
