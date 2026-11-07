@@ -54,8 +54,9 @@ these initial film-specific values are starting points, not calibrated film meas
 **Link to camera settings** is off by default. When enabled, loading one of the six built-in
 films sets the camera's Creative Style (Standard for colour, B&W for T-Max), clears Picture
 Effect, sets contrast, saturation and sharpness to neutral, and selects Auto white balance
-(4000 K for 800T). The camera settings can be changed manually; loading the film reapplies
-them. This does not change Darkroom's processing, exposure, focus, file quality or RAW files.
+(4000 K for 800T). The camera settings can be changed manually; stopping the watcher and
+loading the film again reapplies them. This does not change Darkroom's processing, exposure,
+focus, file quality or RAW files.
 The experimental link is restricted to Sony ILCE-7 firmware 3.20; custom film files are not
 supported. A camera can refuse a setting or fail partway through; Darkroom attempts to restore
 the previous settings and reports failures, but cannot guarantee restoration after a power loss.
@@ -164,14 +165,22 @@ has rejected some long filenames; the required four-character `.film` extension 
 access need testing. Do not remove the built-in films while experimenting.
 
 ## Build
-Open this repository root in Android Studio, or build with JDK 17 and Gradle 7.5.1:
+Build the camera interface first using Android NDK r16b. For example, on Windows from the
+repository root (replace the NDK path with your installation):
+
+```powershell
+& "C:\Android\Sdk\ndk\16.1.4479499\ndk-build.cmd" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=app\src\main\jni\Android.mk NDK_APPLICATION_MK=app\src\main\jni\Application.mk NDK_LIBS_OUT=app\src\main\jniLibs NDK_OUT=build\camera-ndk
+```
+
+Then open the repository root in Android Studio, or build with JDK 17 and Gradle 7.5.1:
 
 ```sh
 gradle assembleDebug
 ```
 
-The Android SDK must include platform 33 (Android Gradle Plugin 7.4.2). There is no native code. GitHub
-Actions builds the same way.
+The Android SDK must include platform 33 (Android Gradle Plugin 7.4.2). The native interface
+is built for legacy `armeabi` using API 14 headers; it is loaded only when the camera link is
+enabled. GitHub Actions builds it before Gradle.
 
 ## Install on camera
 Sony-PMCA-RE (github.com/ma1co/Sony-PMCA-RE), needs a computer. Check your model is supported.
