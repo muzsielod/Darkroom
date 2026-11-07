@@ -1,6 +1,6 @@
 /* Darkroom - on-camera film "develop" app for old Sony Android cameras.
  * Copyright (C) 2026 Darkroom contributors
- * Licensed under the GNU General Public License version 2 only. See LICENSE. */
+ * Licensed under the GNU General Public License version 2 or later. See LICENSE. */
 package org.darkroom;
 
 /** Generation invalidates running work even if capture finishes before the next check. */

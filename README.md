@@ -166,4 +166,4 @@ Actions builds the same way.
 ## Install on camera
 Sony-PMCA-RE (github.com/ma1co/Sony-PMCA-RE), needs a computer. Check your model is supported.
 
-License: GPL-2.0-only.
+License: GPL-2.0-or-later. See LICENSE for the GPL version 2 text.
