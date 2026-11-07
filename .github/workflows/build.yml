@@ -14,6 +14,8 @@ jobs:
           packages: platform-tools
       - name: Build legacy camera settings interface
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libncurses5
           sdkmanager "ndk;16.1.4479499"
           "$ANDROID_HOME/ndk/16.1.4479499/ndk-build" NDK_PROJECT_PATH="$PWD" APP_BUILD_SCRIPT="$PWD/app/src/main/jni/Android.mk" NDK_APPLICATION_MK="$PWD/app/src/main/jni/Application.mk" NDK_LIBS_OUT="$PWD/app/src/main/jniLibs" NDK_OUT="$RUNNER_TEMP/darkroom-ndk"
       - uses: gradle/actions/setup-gradle@v3
