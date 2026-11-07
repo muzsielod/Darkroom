@@ -69,25 +69,25 @@ public class CameraLinkTest {
             try { CameraLink.apply(f, id, "portra400".equals(id)); fail(); }
             catch (CameraLink.Failure expected) { assertEquals(0, f.writes); }
         }
+    }
 
-        @Test public void everyBuiltInFilmHasAnExplicitCompatibleMapping() throws Exception {
-            File directory = new File("src/main/assets/films");
-            if (!directory.isDirectory()) directory = new File("app/src/main/assets/films");
-            File[] films = directory.listFiles();
-            assertNotNull("Built-in film assets not found", films);
-            int count = 0;
-            for (File file : films) {
-                if (!file.getName().endsWith(".film")) continue;
-                count++;
-                Properties properties = new Properties();
-                FileInputStream in = new FileInputStream(file);
-                try { properties.load(in); } finally { in.close(); }
-                String id = file.getName().substring(0, file.getName().length() - 5);
-                assertTrue("Missing camera mapping for " + id, CameraLink.supported(id));
-                CameraLink.apply(new Fake(), id, "true".equalsIgnoreCase(properties.getProperty("bw", "false").trim()));
-            }
-            assertTrue("No built-in films found", count > 0);
+    @Test public void everyBuiltInFilmHasAnExplicitCompatibleMapping() throws Exception {
+        File directory = new File("src/main/assets/films");
+        if (!directory.isDirectory()) directory = new File("app/src/main/assets/films");
+        File[] films = directory.listFiles();
+        assertNotNull("Built-in film assets not found", films);
+        int count = 0;
+        for (File file : films) {
+            if (!file.getName().endsWith(".film")) continue;
+            count++;
+            Properties properties = new Properties();
+            FileInputStream in = new FileInputStream(file);
+            try { properties.load(in); } finally { in.close(); }
+            String id = file.getName().substring(0, file.getName().length() - 5);
+            assertTrue("Missing camera mapping for " + id, CameraLink.supported(id));
+            CameraLink.apply(new Fake(), id, "true".equalsIgnoreCase(properties.getProperty("bw", "false").trim()));
         }
+        assertTrue("No built-in films found", count > 0);
     }
 
     @Test public void readOnlyPreventsAnyWrite() throws Exception {
