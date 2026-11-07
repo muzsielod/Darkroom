@@ -54,15 +54,35 @@ its own adjustment. It cannot recover highlight detail already clipped in the ca
 these initial film-specific values are starting points, not calibrated film measurements.
 
 **Link to camera settings** is off by default. Enabling it immediately applies the selected
-built-in film; loading a built-in film also sets the camera's Creative Style (Standard for colour, B&W for T-Max), clears Picture
-Effect, sets contrast, saturation and sharpness to neutral, and selects Auto white balance
-(4000 K for 800T). The camera settings can be changed manually; stopping the watcher and
-loading the film again reapplies them. This does not change Darkroom's processing, exposure,
-focus, file quality or RAW files.
+built-in film; loading a film reapplies its mapping:
+
+| Film | Creative Style | White balance |
+|---|---|---|
+| Gold 200 | Standard | 5600 K |
+| ColorPlus 200 | Standard | 5500 K |
+| Portra 400 | Portrait | 5500 K |
+| Vista 100 | Neutral | 5600 K |
+| 800T | Neutral | 4000 K |
+| T-Max 400 | B&W | Auto |
+
+These are subjective, uncalibrated starting points, not exact film matches. Fixed white balance
+depends strongly on lighting and can produce a pronounced color cast, especially indoors.
+The link also clears Picture Effect and sets camera contrast, saturation and sharpness to neutral.
+It does not reset existing camera white-balance fine adjustments. Camera settings can be changed
+manually; stopping the watcher and loading the film again reapplies the mapping. Darkroom's
+processing is unchanged, but it works on the camera JPEG and therefore its result reflects the
+camera settings. Exposure, focus, file quality and RAW files are unchanged.
 The experimental link is restricted to Sony ILCE-7 firmware 3.20; custom film files are not
 supported. A camera can refuse a setting or fail partway through; Darkroom attempts to restore
 the previous settings and reports failures, but cannot guarantee restoration after a power loss.
-Check the camera menus and test before using it for important photos.
+The Neutral and Portrait style values and the new temperatures have not been verified on the
+ILCE-7 by this project. A successful store readback does not guarantee that the camera applies a
+setting. Check the camera menus and test before using it for important photos.
+When adding a built-in film, choose and test a restrained camera mapping in `CameraLink.java`,
+update the table and tests, and use B&W only for monochrome films. Unmapped films fail closed;
+card-supplied custom films cannot write camera settings. Creative Style byte values are documented
+in [Recipe Lab](https://github.com/voxivoid/recipe-lab-sony-pmca/blob/main/src/com/voxivoid/recipelab/Recipes.java);
+model-specific support still requires verification.
 The 800T-inspired stock is a cool-toned starting point for night and mixed-light scenes.
 Its halation slider controls the app's approximate warm glow around bright lights; camera
 white balance and the scene's lighting still affect the result.

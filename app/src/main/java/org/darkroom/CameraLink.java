@@ -16,24 +16,49 @@ final class CameraLink {
     private static final int STYLE = 0x01070175, CONTRAST = 0x01070178,
         SATURATION = 0x01070187, SHARPNESS = 0x0107018a, EFFECT = 0x010706f1,
         WB_MODE = 0x01070019, WB_TEMP = 0x01070018, WB_TEMP_COPY = 0x01070684;
+    private static final int STANDARD = 1, NEUTRAL = 3, PORTRAIT = 4, MONO = 6;
+    private static final int AUTO_WB = 1, KELVIN_WB = 14;
+
+    private static final class Mapping {
+        final String id;
+        final int style, kelvin;
+        Mapping(String id, int style, int kelvin) {
+            this.id = id;
+            this.style = style;
+            this.kelvin = kelvin;
+        }
+    }
+
+    private static final Mapping[] MAPPINGS = {
+        new Mapping("gold200", STANDARD, 5600),
+        new Mapping("colorplus200", STANDARD, 5500),
+        new Mapping("portra400", PORTRAIT, 5500),
+        new Mapping("vista100", NEUTRAL, 5600),
+        new Mapping("cine800t", NEUTRAL, 4000),
+        new Mapping("tmax400", MONO, 0)
+    };
+
+    private static Mapping mapping(String id) {
+        for (Mapping m : MAPPINGS) if (m.id.equals(id)) return m;
+        return null;
+    }
 
     static boolean supported(String id) {
-        return "gold200".equals(id) || "colorplus200".equals(id)
-            || "portra400".equals(id) || "vista100".equals(id)
-            || "cine800t".equals(id) || "tmax400".equals(id);
+        return mapping(id) != null;
     }
 
     static void apply(Store store, String id, boolean bw) throws Failure {
-        if (!supported(id) || bw != "tmax400".equals(id)) {
+        Mapping m = mapping(id);
+        if (m == null || bw != (m.style == MONO)) {
             throw new Failure("Camera link is available only for unmodified built-in films.");
         }
-        boolean tungsten = "cine800t".equals(id);
-        int[] ids = tungsten
+        boolean fixedWb = m.kelvin != 0;
+        int[] ids = fixedWb
             ? new int[] { EFFECT, STYLE, CONTRAST, SATURATION, SHARPNESS, WB_TEMP, WB_TEMP_COPY, WB_MODE }
             : new int[] { EFFECT, STYLE, CONTRAST, SATURATION, SHARPNESS, WB_MODE };
-        int[] values = tungsten
-            ? new int[] { 0, 1, 0, 0, 0, 40, 40, 14 }
-            : new int[] { 0, bw ? 6 : 1, 0, 0, 0, 1 };
+        int[] values = fixedWb
+            ? new int[] { 0, m.style, 0, 0, 0, m.kelvin / 100, m.kelvin / 100, KELVIN_WB }
+            : new int[] { 0, m.style, 0, 0, 0, AUTO_WB };
         int[] old = new int[ids.length];
         for (int i = 0; i < ids.length; i++) {
             int size = store.size(ids[i]), attr = store.attribute(ids[i]);
