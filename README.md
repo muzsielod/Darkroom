@@ -65,7 +65,9 @@ watcher notices, and a decode or other operation already underway may take time 
 Neither delay nor interruption guarantees the camera has cooled or freed its resources.
 Manual development also runs in the background and monitors new or changing JPEGs; it restarts
 the current photo after the same quiet period without adding newly captured photos to the manual
-batch. Film selection is locked for the whole watch session, including
+batch. Manual batches survive activity recreation while the app process remains alive, but are
+not journaled and cannot automatically resume after the app process or camera stops.
+Film selection is locked for the whole watch session, including
 between photos; finish pending photos and stop watching before changing film or using the manual
 file browser. Stopping before photos finish leaves them in the pending journal for a later watch.
 Developed JPEGs contain a JPEG comment with the film ID, profile revision, slider values and

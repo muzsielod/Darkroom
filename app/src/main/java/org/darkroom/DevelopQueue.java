@@ -7,6 +7,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.util.Log;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
@@ -23,9 +24,14 @@ public class DevelopQueue extends Thread {
     private final File scratchDir;
     private final FilmStock stock;
     private final DevelopSettings settings;
-    private final Listener listener;
+    private Listener listener;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled;
+    private int progressIndex, progressPercent;
+    private String progressName = "", progressStage = "";
+    private boolean finished, finishedCancelled;
+    private int finishedFailures;
+    private String finishedError = "";
 
     public DevelopQueue(Context context, List<File> files, File scratchDir, FilmStock stock,
             DevelopSettings settings, Listener l) {
@@ -35,6 +41,27 @@ public class DevelopQueue extends Thread {
     }
 
     public void cancel() { cancelled = true; }
+
+    /** Called on the UI thread; retains progress and completion while no activity is visible. */
+    public void setListener(Listener l) {
+        listener = l;
+        if (l == null) return;
+        if (finished) l.onFinished(finishedCancelled, finishedFailures, finishedError);
+        else l.onProgress(progressIndex, files.size(), progressName, progressStage, progressPercent);
+    }
+
+    public void clearListener(Listener l) {
+        if (listener == l) listener = null;
+    }
+
+    private void reportProgress(final int index, final int count, final String name,
+            final String stage, final int percent) {
+        ui.post(new Runnable() { public void run() {
+            progressIndex = index; progressName = name;
+            progressStage = stage; progressPercent = percent;
+            if (listener != null) listener.onProgress(index, count, name, stage, percent);
+        } });
+    }
 
     @Override public void run() {
         PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
@@ -75,8 +102,7 @@ public class DevelopQueue extends Thread {
                                 Pipeline.process(context, f, Pipeline.unusedOutputFor(f), scratchDir, stock, settings,
                                     new Pipeline.Progress() {
                                     public void onStage(final String stage, final int pct) {
-                                        ui.post(new Runnable() { public void run() {
-                                            listener.onProgress(idx, n, f.getName(), stage, pct); } });
+                                        reportProgress(idx, n, f.getName(), stage, pct);
                                     }
                                     public boolean isCancelled() { return cancelled || capture.interrupted(generation); }
                                 });
@@ -84,20 +110,22 @@ public class DevelopQueue extends Thread {
                             break;
                         } catch (InterruptedException e) {
                             if (cancelled || Thread.currentThread().isInterrupted()) throw e;
-                            ui.post(new Runnable() { public void run() {
-                                listener.onProgress(idx, n, f.getName(), "Waiting for camera", 0); } });
+                            reportProgress(idx, n, f.getName(), "Waiting for camera", 0);
                         }
                     }
                 } catch (final IOException e) {
                     failures++;
                     lastError = f.getName() + ": " + e.getMessage();
-                    ui.post(new Runnable() { public void run() {
-                        listener.onProgress(idx, n, f.getName(), "Error: " + e.getMessage(), 0); } });
+                    reportProgress(idx, n, f.getName(), "Error: " + e.getMessage(), 0);
                     if (e instanceof Pipeline.MemoryException) break;
                 }
             }
         } catch (InterruptedException e) { cancelled = true; }
         catch (IOException e) { failures++; lastError = "Camera monitoring: " + e.getMessage(); }
+        catch (RuntimeException e) {
+            Log.e("Darkroom", "Manual development stopped unexpectedly", e);
+            failures++; lastError = "Unexpected application error: " + e.toString();
+        }
         finally {
             if (monitor != null) monitor.stopMonitor();
             wakeLock.release();
@@ -105,6 +133,9 @@ public class DevelopQueue extends Thread {
         final boolean c = cancelled;
         final int failed = failures;
         final String error = lastError;
-        ui.post(new Runnable() { public void run() { listener.onFinished(c, failed, error); } });
+        ui.post(new Runnable() { public void run() {
+            finished = true; finishedCancelled = c; finishedFailures = failed; finishedError = error;
+            if (listener != null) listener.onFinished(c, failed, error);
+        } });
     }
 }

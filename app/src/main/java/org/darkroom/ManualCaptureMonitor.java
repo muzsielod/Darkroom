@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
@@ -52,7 +53,15 @@ final class ManualCaptureMonitor extends Thread {
         boolean writing = false;
         writing |= scanFolder(dcim, baseline, observed);
         for (File folder : folders) if (folder.isDirectory()) writing |= scanFolder(folder, baseline, observed);
-        for (String path : active) if (!observed.contains(path)) writing = true;
+        for (Iterator<String> it = active.iterator(); it.hasNext();) {
+            String path = it.next();
+            if (!observed.contains(path)) {
+                it.remove();
+                known.remove(path);
+                quiet.activity(SystemClock.elapsedRealtime());
+                writing = true;
+            }
+        }
         quiet.scanFinished(writing, SystemClock.elapsedRealtime());
     }
 

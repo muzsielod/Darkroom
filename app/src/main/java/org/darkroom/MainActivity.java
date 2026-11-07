@@ -67,13 +67,35 @@ public class MainActivity extends Activity {
     private List<FilmStock> stocks;
     private FilmStock stock;
     private DevelopSettings settings;
-    private DevelopQueue queue;
+    private static DevelopQueue queue;
+    private AlertDialog activeDialog;
     private boolean editing; // a settings slider has been "entered" so left/right/wheel change its value
     private List<File> browseEntries = new ArrayList<File>();
     private boolean browseHasUp;
     private int manualIndex, manualTotal, manualPercent;
     private boolean deletePending;
     private boolean exitDialogShown;
+    private final DevelopQueue.Listener manualListener = new DevelopQueue.Listener() {
+        public void onProgress(int i, int n, String name, String st, int pct) {
+            manualIndex = i + 1;
+            manualTotal = n;
+            manualPercent = pct;
+            updateBusy();
+        }
+        public void onFinished(boolean cancelled, int failures, String lastError) {
+            queue = null;
+            selected.clear();
+            if (isFinishing()) return;
+            showHome();
+            if (failures > 0) {
+                activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Development failed")
+                    .setMessage("Failed: " + failures + " photo(s)\n" + lastError)
+                    .setPositiveButton("OK", null).show();
+            } else if (!cancelled) {
+                Toast.makeText(MainActivity.this, "Done - DRK files saved next to the originals", Toast.LENGTH_LONG).show();
+            }
+        }
+    };
     private final Runnable minimizeAfterDelete = new Runnable() {
         public void run() {
             deletePending = false;
@@ -107,6 +129,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (queue != null) queue.clearListener(manualListener);
         ui.removeCallbacks(refresh);
         ui.removeCallbacks(minimizeAfterDelete);
         super.onDestroy();
@@ -115,12 +138,14 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         ProcessingGate.setForeground(true);
+        if (queue != null) queue.setListener(manualListener);
         ui.removeCallbacks(refresh);
         ui.post(refresh);
     }
 
     @Override protected void onPause() {
         ProcessingGate.setForeground(false);
+        if (queue != null) queue.clearListener(manualListener);
         ui.removeCallbacks(refresh);
         ui.removeCallbacks(minimizeAfterDelete);
         deletePending = false;
@@ -206,11 +231,12 @@ public class MainActivity extends Activity {
     }
 
     private void confirmExit() {
-        new AlertDialog.Builder(this)
+        activeDialog = new AlertDialog.Builder(this)
             .setTitle("Darkroom")
             .setMessage("Exit the app or keep it running minimized?")
             .setOnKeyListener(new DialogInterface.OnKeyListener() {
                 public boolean onKey(DialogInterface dialog, int keyCode, KeyEvent event) {
+                    if (isBusy()) { dialog.dismiss(); return true; }
                     if (!isShutterKey(event)) return false;
                     if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                         dialog.dismiss();
@@ -221,12 +247,13 @@ public class MainActivity extends Activity {
             })
             .setPositiveButton("Exit", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int which) {
+                    if (isBusy()) return;
                     stopService(new Intent(MainActivity.this, WatchService.class));
                     finish();
                 }
             })
             .setNegativeButton("Minimize", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int which) { moveTaskToBack(true); }
+                public void onClick(DialogInterface d, int which) { if (!isBusy()) moveTaskToBack(true); }
             })
             .show();
     }
@@ -458,6 +485,10 @@ public class MainActivity extends Activity {
     }
 
     private void showBusy() {
+        if (activeDialog != null) {
+            activeDialog.dismiss();
+            activeDialog = null;
+        }
         screen = BUSY;
         setContentView(R.layout.screen_busy);
         updateBusy();
@@ -680,27 +711,7 @@ public class MainActivity extends Activity {
         manualTotal = selected.size();
         manualPercent = 0;
         queue = new DevelopQueue(this, new ArrayList<File>(selected), getExternalCacheDir(),
-            stock, settings, new DevelopQueue.Listener() {
-            public void onProgress(int i, int n, String name, String st, int pct) {
-                manualIndex = i + 1;
-                manualTotal = n;
-                manualPercent = pct;
-                updateBusy();
-            }
-            public void onFinished(boolean cancelled, int failures, String lastError) {
-                queue = null;
-                selected.clear();
-                if (isFinishing()) return;
-                showHome();
-                if (failures > 0) {
-                    new AlertDialog.Builder(MainActivity.this).setTitle("Development failed")
-                        .setMessage("Failed: " + failures + " photo(s)\n" + lastError)
-                        .setPositiveButton("OK", null).show();
-                } else if (!cancelled) {
-                    Toast.makeText(MainActivity.this, "Done - DRK files saved next to the originals", Toast.LENGTH_LONG).show();
-                }
-            }
-        });
+            stock, settings, manualListener);
         showBusy();
         queue.start();
     }
@@ -709,12 +720,13 @@ public class MainActivity extends Activity {
         final android.content.SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
         final String previous = diagnostics.getString("active", "");
         if (previous.length() == 0) return false;
-        new AlertDialog.Builder(this)
+        activeDialog = new AlertDialog.Builder(this)
             .setTitle("Processing stopped for safety")
             .setMessage("An earlier attempt was interrupted. The cause is unknown. Please photograph this report before acknowledging it:\n\n"
                 + previous + "\n\nAcknowledging stops watching without retrying. Pending photos remain; starting watching again may retry them.")
             .setPositiveButton("Acknowledge and stop", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface dialog, int which) {
+                    if (isBusy()) return;
                     if (!diagnostics.edit().putString("last", previous).remove("active").commit()) {
                         Toast.makeText(MainActivity.this, "Could not save interruption report", Toast.LENGTH_LONG).show();
                         return;
