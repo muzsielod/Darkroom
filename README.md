@@ -31,7 +31,7 @@ in an endless loop.
 Menus and lists scroll with the wheel / arrows (and a trackball-style wheel if the camera sends one).
 In the file browser and Options, Right moves to the fixed action buttons and Left returns to
 the list or the last selected setting. Up/Down moves within the focused column.
-Open **View developed photos** from the file browser or watching screen. The viewer shows DRK JPEGs
+Open **View photos** from the file browser or **View developed photos** from the watching screen. The viewer shows DRK JPEGs
 in DCIM and its immediate subfolders, newest first; use the wheel or arrow keys to browse and
 Delete/Back to return. Reopen the viewer to refresh its list. Previews are downsampled and do not
 alter the saved photographs. Files without a JPEG end marker are reported as incomplete; that

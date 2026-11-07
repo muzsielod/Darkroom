@@ -502,6 +502,10 @@ public class MainActivity extends Activity {
                 if (down) homeView.onKeyDown(key, event);
                 return true;
             }
+        } else if (event.getKeyCode() == KeyEvent.KEYCODE_UNKNOWN
+                && (event.getScanCode() == 634 || event.getScanCode() == 635)) {
+            if (down) wheel(event.getScanCode() == 634 ? -1 : 1);
+            return true;
         } else if (down) {
             if (handleKey(key)) return true;
         }
