@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /** Small seven-segment imprint drawn directly into output strips. */
 final class DateImprint {
@@ -23,8 +24,14 @@ final class DateImprint {
 
     private static boolean valid(String value) {
         if (value == null || value.length() != 19) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char expected = i == 4 || i == 7 || i == 13 || i == 16 ? ':' : i == 10 ? ' ' : 0;
+            char actual = value.charAt(i);
+            if (expected != 0 ? actual != expected : actual < '0' || actual > '9') return false;
+        }
         SimpleDateFormat format = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US);
         format.setLenient(false);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
         ParsePosition position = new ParsePosition(0);
         return format.parse(value, position) != null && position.getIndex() == value.length();
     }

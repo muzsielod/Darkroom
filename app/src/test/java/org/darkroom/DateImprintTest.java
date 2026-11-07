@@ -17,6 +17,17 @@ public class DateImprintTest {
         catch (IOException expected) { assertTrue(expected.getMessage().contains("EXIF")); }
     }
 
+    @Test public void rejectsNoncanonicalDatesAndKeepsLocalWallTime() throws Exception {
+        assertEquals("20-01-01 00:00", DateImprint.format("2024:1:006 13:47:29", "2020:01:01 00:00:00"));
+        java.util.TimeZone previous = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"));
+            assertEquals("24-03-10 02:30", DateImprint.format("2024:03:10 02:30:00", null));
+        } finally {
+            java.util.TimeZone.setDefault(previous);
+        }
+    }
+
     @Test public void drawingInStripsMatchesDrawingTheWholeImage() throws Exception {
         int width = 1000, height = 600;
         DateImprint imprint = new DateImprint("24-05-06 13:47", width, height);
