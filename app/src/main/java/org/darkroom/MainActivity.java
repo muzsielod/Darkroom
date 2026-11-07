@@ -42,7 +42,7 @@ import java.util.List;
  * (and Back) goes back one screen; on the home screen it asks Exit or Minimize.
  */
 public class MainActivity extends Activity {
-    private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4;
+    private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4, BUSY = 5;
     private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.fullres, R.id.start, R.id.back
@@ -71,9 +71,26 @@ public class MainActivity extends Activity {
     private boolean editing; // a settings slider has been "entered" so left/right/wheel change its value
     private List<File> browseEntries = new ArrayList<File>();
     private boolean browseHasUp;
+    private int manualIndex, manualTotal, manualPercent;
+    private boolean deletePending;
+    private boolean exitDialogShown;
+    private final Runnable minimizeAfterDelete = new Runnable() {
+        public void run() {
+            deletePending = false;
+            if (isBusy()) moveTaskToBack(true);
+        }
+    };
     private final Handler ui = new Handler();
     private final Runnable refresh = new Runnable() {
-        public void run() { updateWatch(); ui.postDelayed(this, 1000); }
+        public void run() {
+            if (isBusy()) {
+                if (screen != BUSY) showBusy();
+                updateBusy();
+            } else if (screen == BUSY) {
+                if (WatchService.running) showWatch(); else showHome();
+            } else updateWatch();
+            ui.postDelayed(this, 250);
+        }
     };
 
     @Override protected void onCreate(Bundle b) {
@@ -91,16 +108,22 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         ui.removeCallbacks(refresh);
+        ui.removeCallbacks(minimizeAfterDelete);
         super.onDestroy();
     }
 
     @Override protected void onResume() {
         super.onResume();
         ProcessingGate.setForeground(true);
+        ui.removeCallbacks(refresh);
+        ui.post(refresh);
     }
 
     @Override protected void onPause() {
         ProcessingGate.setForeground(false);
+        ui.removeCallbacks(refresh);
+        ui.removeCallbacks(minimizeAfterDelete);
+        deletePending = false;
         super.onPause();
     }
 
@@ -329,6 +352,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean onTrackballEvent(MotionEvent e) {
+        if (isBusy()) return true;
         if (screen != HOME && e.getAction() == MotionEvent.ACTION_MOVE) {
             float d = Math.abs(e.getY()) > Math.abs(e.getX()) ? e.getY() : e.getX();
             if (Math.abs(d) > 0.2f) { wheel(d > 0 ? 1 : -1); return true; }
@@ -380,6 +404,20 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isBusy()) {
+            int key = effectiveKey(event);
+            if (isBackKey(key) && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                if (deletePending) {
+                    ui.removeCallbacks(minimizeAfterDelete);
+                    deletePending = false;
+                    showBusyExitDialog();
+                } else {
+                    deletePending = true;
+                    ui.postDelayed(minimizeAfterDelete, 400);
+                }
+            }
+            return true;
+        }
         if (isShutterKey(event)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                 minimizeForShutter();
@@ -409,6 +447,53 @@ public class MainActivity extends Activity {
         }
         return super.dispatchKeyEvent(event);
     }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (isBusy()) return true;
+        return super.dispatchTouchEvent(event);
+    }
+
+    private boolean isBusy() {
+        return queue != null || (WatchService.running && WatchService.busy);
+    }
+
+    private void showBusy() {
+        screen = BUSY;
+        setContentView(R.layout.screen_busy);
+        updateBusy();
+    }
+
+    private void updateBusy() {
+        if (screen != BUSY) return;
+        int index = queue != null ? manualIndex : WatchService.busyIndex;
+        int total = queue != null ? manualTotal : WatchService.busyTotal;
+        int percent = queue != null ? manualPercent : WatchService.percent;
+        ((TextView) findViewById(R.id.busy_count)).setText(index + "/" + total);
+        ((TextView) findViewById(R.id.busy_percent)).setText(percent + "%");
+        ((ProgressBar) findViewById(R.id.busy_bar)).setProgress(percent);
+    }
+
+    private void showBusyExitDialog() {
+        if (exitDialogShown) return;
+        exitDialogShown = true;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Exit or resume?")
+            .setMessage("Exit stops processing. Watched photos remain pending.")
+            .setPositiveButton("Exit", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    if (queue != null) queue.cancel();
+                    stopService(new Intent(MainActivity.this, WatchService.class));
+                    finish();
+                }
+            })
+            .setNegativeButton("Resume", null)
+            .create();
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface d) { exitDialogShown = false; }
+        });
+        dialog.show();
+    }
+
     private void startWatching() {
         if (WatchService.running && !WatchService.recoveryBlocked) { showWatch(); return; }
         if (showInterruptionIfPresent()) return;
@@ -449,10 +534,11 @@ public class MainActivity extends Activity {
             control.setFocusableInTouchMode(true);
         }
         findViewById(R.id.minimize).post(new Runnable() {
-            public void run() { findViewById(R.id.minimize).requestFocus(); }
+            public void run() {
+                View minimize = findViewById(R.id.minimize);
+                if (screen == WATCH && minimize != null) minimize.requestFocus();
+            }
         });
-        ui.removeCallbacks(refresh);
-        ui.post(refresh);
     }
 
     private void updateWatch() {
@@ -590,38 +676,32 @@ public class MainActivity extends Activity {
 
     private void showProgress() {
         if (showInterruptionIfPresent()) return;
-        screen = PROGRESS;
-        setContentView(R.layout.screen_progress);
-        final TextView file = (TextView) findViewById(R.id.file);
-        final TextView stage = (TextView) findViewById(R.id.stage);
-        final TextView overall = (TextView) findViewById(R.id.overall);
-        final ProgressBar bar = (ProgressBar) findViewById(R.id.bar);
-        final Button cancel = (Button) findViewById(R.id.cancel);
+        manualIndex = 1;
+        manualTotal = selected.size();
+        manualPercent = 0;
         queue = new DevelopQueue(this, new ArrayList<File>(selected), getExternalCacheDir(),
             stock, settings, new DevelopQueue.Listener() {
             public void onProgress(int i, int n, String name, String st, int pct) {
-                file.setText(name);
-                stage.setText(st);
-                bar.setProgress(pct);
-                overall.setText("Photo " + (i + 1) + " of " + n);
+                manualIndex = i + 1;
+                manualTotal = n;
+                manualPercent = pct;
+                updateBusy();
             }
             public void onFinished(boolean cancelled, int failures, String lastError) {
-                if (cancelled) stage.setText("Cancelled");
-                else if (failures > 0) stage.setText("Failed: " + failures + " photo(s)\n" + lastError);
-                else stage.setText("Done - DRK files saved next to the originals");
-                cancel.setText("Back to start");
-                cancel.setFocusable(true);
-                cancel.setFocusableInTouchMode(true);
-                cancel.requestFocus();
                 queue = null;
+                selected.clear();
+                if (isFinishing()) return;
+                showHome();
+                if (failures > 0) {
+                    new AlertDialog.Builder(MainActivity.this).setTitle("Development failed")
+                        .setMessage("Failed: " + failures + " photo(s)\n" + lastError)
+                        .setPositiveButton("OK", null).show();
+                } else if (!cancelled) {
+                    Toast.makeText(MainActivity.this, "Done - DRK files saved next to the originals", Toast.LENGTH_LONG).show();
+                }
             }
         });
-        cancel.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (queue != null) queue.cancel();
-                else { selected.clear(); showHome(); }
-            }
-        });
+        showBusy();
         queue.start();
     }
 

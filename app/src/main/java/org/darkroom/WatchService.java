@@ -41,11 +41,13 @@ public class WatchService extends Service {
     public static volatile String info = "";
     public static volatile String diagnostic = "";
     public static volatile int done, percent, pendingCount;
+    public static volatile int busyIndex, busyTotal;
+    public static volatile boolean busy;
 
     private static final long POLL_MS = 3000;
     private static final long DCIM_WARNING_DELAY_MS = 30000;
-    private static final long BETWEEN_PHOTOS_MS = 10000;
-    private static final long CAPTURE_QUIET_MS = 60000;
+    private static final long BETWEEN_PHOTOS_MS = 15000;
+    private static final long CAPTURE_QUIET_MS = 15000;
     private static final long RETRY_DELAY_MS = 10000;
     private static final int MAX_ATTEMPTS = 3;
     private final Handler h = new Handler();
@@ -75,6 +77,7 @@ public class WatchService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
         running = true; stop = false; done = 0; percent = 0; last = ""; lastError = ""; info = "";
+        busy = false; busyIndex = 0; busyTotal = 0;
         SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
         diagnostic = diagnostics.getString("active", "");
         recoveryBlocked = diagnostic.length() > 0;
@@ -171,7 +174,10 @@ public class WatchService extends Service {
                     if (len > 0 && !changed && !queued.contains(path)) {
                         seen.add(path);
                         queued.add(path);
+                        if (outstanding == 0) { busyIndex = 1; busyTotal = 0; percent = 0; }
                         outstanding++;
+                        busyTotal++;
+                        busy = true;
                         queue.add(f);
                     }
                 }
@@ -259,6 +265,7 @@ public class WatchService extends Service {
                         } catch (InterruptedException e) {
                             clearDiagnostic = true;
                             if (stop || Thread.currentThread().isInterrupted()) throw e;
+                            percent = 0;
                             status = "Capture detected - waiting to restart " + f.getName();
                         } catch (IOException e) {
                             Log.w("Darkroom", "Attempt " + attempt + " failed for " + f.getName(), e);
@@ -292,6 +299,8 @@ public class WatchService extends Service {
                     nextPhotoAt = SystemClock.elapsedRealtime() + BETWEEN_PHOTOS_MS;
                     synchronized (wakeGuard) {
                         outstanding--;
+                        if (outstanding == 0) busy = false;
+                        else { busyIndex++; percent = 0; }
                         releaseIfIdle();
                     }
                 }
@@ -313,6 +322,7 @@ public class WatchService extends Service {
                 sizes.clear();
                 modified.clear();
                 outstanding = 0;
+                busy = false;
                 releaseIfIdle();
             }
 

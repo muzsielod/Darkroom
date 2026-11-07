@@ -59,11 +59,13 @@ camera's card rejects long file names. If the direct file API fails, MediaStore 
 output is removed on failure. Files already on the card at start are ignored.
 The watcher can develop while minimized. When it detects a new or changing JPEG, it interrupts
 the current attempt at a processing boundary, discards the incomplete output and restarts it
-after all observed files have stabilized and the card has been quiet for 60 seconds. A new
+after all observed files have stabilized and the card has been quiet for 15 seconds. A new
 photo restarts the delay. Polling is every three seconds: a photo may be captured before the
 watcher notices, and a decode or other operation already underway may take time to stop.
 Neither delay nor interruption guarantees the camera has cooled or freed its resources.
-Manual development remains foreground-only. Film selection is locked for the whole watch session, including
+Manual development also runs in the background and monitors new or changing JPEGs; it restarts
+the current photo after the same quiet period without adding newly captured photos to the manual
+batch. Film selection is locked for the whole watch session, including
 between photos; finish pending photos and stop watching before changing film or using the manual
 file browser. Stopping before photos finish leaves them in the pending journal for a later watch.
 Developed JPEGs contain a JPEG comment with the film ID, profile revision, slider values and
@@ -74,7 +76,7 @@ remains unreadable for 30 seconds, the app displays a storage warning.
 Developing each photo includes three one-second pauses between image strips, around the
 quarter, half and three-quarter marks. These reduce continuous CPU activity but do not free
 the processing buffers or guarantee that the camera will cool down.
-Darkroom pauses for ten seconds between photos and retries a failed write up to twice,
+Darkroom pauses for 15 seconds between photos and retries a failed write up to twice,
 ten seconds apart. A failed photo is reported on the watching screen.
 When a watched attempt is interrupted unexpectedly, automatic development is blocked on the
 next start. The report shows the photo, film, resolution, last recorded stage and approximate
@@ -93,6 +95,11 @@ While watching, including when minimized and idle, Darkroom requests a partial C
 Stop watching or exit the app to release it and conserve battery. The screen may still turn off,
 and camera-specific power saving may override Android's wake lock. Manual development holds a
 wake lock only while processing.
+
+While a batch is active, the busy screen shows the current photo number and percentage. Other
+navigation is blocked. Press Delete once to minimize (after a short double-press window), or
+twice quickly to choose Exit or Resume. Exit cancels manual work and stops the watcher; watched
+photos remain in the pending journal. New watched photos can increase the batch total.
 
 ## Custom films
 The app loads built-in `.film` files and also looks for files ending in lowercase `.film` in

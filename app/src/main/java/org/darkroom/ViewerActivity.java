@@ -41,6 +41,22 @@ public class ViewerActivity extends Activity {
     private volatile int generation;
     private volatile boolean closed;
     private String scanWarning = "";
+    private final Runnable busyCheck = new Runnable() {
+        public void run() {
+            if (WatchService.running && WatchService.busy) finish();
+            else ui.postDelayed(this, 250);
+        }
+    };
+
+    @Override protected void onResume() {
+        super.onResume();
+        ui.post(busyCheck);
+    }
+
+    @Override protected void onPause() {
+        ui.removeCallbacks(busyCheck);
+        super.onPause();
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);

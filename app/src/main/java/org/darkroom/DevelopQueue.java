@@ -44,10 +44,14 @@ public class DevelopQueue extends Thread {
         final int n = files.size();
         int failures = 0;
         String lastError = "";
+        ManualCaptureMonitor monitor = null;
         try {
+            monitor = new ManualCaptureMonitor();
+            monitor.start();
+            final ManualCaptureMonitor capture = monitor;
             for (int i = 0; i < n && !cancelled; i++) {
                 if (i > 0) {
-                    for (int elapsed = 0; elapsed < 10000 && !cancelled; elapsed += 100) {
+                    for (int elapsed = 0; elapsed < 15000 && !cancelled; elapsed += 100) {
                         Thread.sleep(100);
                     }
                     if (cancelled) break;
@@ -56,12 +60,16 @@ public class DevelopQueue extends Thread {
                 final File f = files.get(i);
                 try {
                     while (!cancelled) {
-                        final long generation = ProcessingGate.awaitForeground(new ProcessingGate.Cancellation() {
-                            public boolean isCancelled() { return cancelled; }
-                        });
+                        long remaining;
+                        while (!cancelled && (remaining = capture.remaining()) > 0) {
+                            Thread.sleep(Math.min(remaining, 1000));
+                        }
+                        if (cancelled) throw new InterruptedException("Cancelled");
+                        final long generation = capture.readyGeneration();
+                        if (generation < 0) continue;
                         try {
                             synchronized (Pipeline.class) {
-                                if (cancelled || ProcessingGate.interrupted(generation)) {
+                                if (cancelled || capture.interrupted(generation)) {
                                     throw new InterruptedException("Processing paused");
                                 }
                                 Pipeline.process(context, f, Pipeline.unusedOutputFor(f), scratchDir, stock, settings,
@@ -70,14 +78,14 @@ public class DevelopQueue extends Thread {
                                         ui.post(new Runnable() { public void run() {
                                             listener.onProgress(idx, n, f.getName(), stage, pct); } });
                                     }
-                                    public boolean isCancelled() { return cancelled || ProcessingGate.interrupted(generation); }
+                                    public boolean isCancelled() { return cancelled || capture.interrupted(generation); }
                                 });
                             }
                             break;
                         } catch (InterruptedException e) {
                             if (cancelled || Thread.currentThread().isInterrupted()) throw e;
                             ui.post(new Runnable() { public void run() {
-                                listener.onProgress(idx, n, f.getName(), "Paused - return to Darkroom", 0); } });
+                                listener.onProgress(idx, n, f.getName(), "Waiting for camera", 0); } });
                         }
                     }
                 } catch (final IOException e) {
@@ -85,10 +93,15 @@ public class DevelopQueue extends Thread {
                     lastError = f.getName() + ": " + e.getMessage();
                     ui.post(new Runnable() { public void run() {
                         listener.onProgress(idx, n, f.getName(), "Error: " + e.getMessage(), 0); } });
+                    if (e instanceof Pipeline.MemoryException) break;
                 }
             }
         } catch (InterruptedException e) { cancelled = true; }
-        finally { wakeLock.release(); }
+        catch (IOException e) { failures++; lastError = "Camera monitoring: " + e.getMessage(); }
+        finally {
+            if (monitor != null) monitor.stopMonitor();
+            wakeLock.release();
+        }
         final boolean c = cancelled;
         final int failed = failures;
         final String error = lastError;

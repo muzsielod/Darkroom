@@ -4,6 +4,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class CaptureQuietPeriodTest {
+    @Test public void fifteenSecondQuietPeriodRestartsAfterAnotherCapture() {
+        CaptureQuietPeriod gate = new CaptureQuietPeriod(15000, 0);
+        gate.scanFinished(false, 0);
+        assertEquals(-1, gate.readyGeneration(14999));
+        long first = gate.readyGeneration(15000);
+        gate.activity(16000);
+        gate.scanFinished(true, 16000);
+        gate.scanFinished(false, 19000);
+        assertTrue(gate.interrupted(first));
+        assertEquals(-1, gate.readyGeneration(33999));
+        assertTrue(gate.readyGeneration(34000) > first);
+    }
+
     @Test public void stableThenOneMinuteAndActivityInvalidatesAttempts() {
         CaptureQuietPeriod gate = new CaptureQuietPeriod(60000, 0);
         assertEquals(-1, gate.readyGeneration(100000));
