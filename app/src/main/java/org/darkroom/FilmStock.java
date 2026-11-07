@@ -5,6 +5,7 @@ package org.darkroom;
 
 import android.content.Context;
 import android.os.Environment;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -18,7 +19,7 @@ import java.util.Properties;
 
 /**
  * A film look: tone curve, colour response, grain and halation parameters.
- * Phase 3 will load these from data files so rolls can be added without recompiling.
+ * Profiles are loaded from built-in assets and optional files on the card.
  */
 public class FilmStock {
     public final String id, name, description;
@@ -59,16 +60,25 @@ public class FilmStock {
                 InputStream in = c.getAssets().open("films/" + names[i]);
                 try { add(l, names[i], in, true); } finally { in.close(); }
             }
-        } catch (IOException e) { /* fall through to the fallback below */ }
-        try {
-            File[] files = new File(Environment.getExternalStorageDirectory(), "Darkroom/films").listFiles();
-            for (int i = 0; files != null && i < files.length; i++) {
-                if (!files[i].getName().endsWith(".film")) continue;
+        } catch (IOException e) {
+            Log.e("Darkroom", "Could not load built-in films", e);
+        }
+        File folder = new File(Environment.getExternalStorageDirectory(), "Darkroom/films");
+        File[] files = folder.listFiles();
+        if (files == null && folder.exists()) Log.w("Darkroom", "Cannot read film folder: " + folder);
+        for (int i = 0; files != null && i < files.length; i++) {
+            if (!files[i].getName().endsWith(".film")) continue;
+            try {
                 InputStream in = new FileInputStream(files[i]);
                 try { add(l, files[i].getName(), in, false); } finally { in.close(); }
+            } catch (IOException e) {
+                Log.w("Darkroom", "Could not read film file: " + files[i], e);
             }
-        } catch (Exception e) { /* optional folder, ignore */ }
-        if (l.isEmpty()) l.add(new FilmStock("neutral", "Neutral", "No film look"));
+        }
+        if (l.isEmpty()) {
+            Log.e("Darkroom", "No film profiles could be loaded; using neutral fallback");
+            l.add(new FilmStock("neutral", "Neutral", "No film look"));
+        }
         Collections.sort(l, new Comparator<FilmStock>() {
             public int compare(FilmStock a, FilmStock b) {
                 return a.order != b.order ? (a.order < b.order ? -1 : 1) : a.name.compareTo(b.name);
@@ -114,7 +124,11 @@ public class FilmStock {
             if (accent != null) s.accent = 0xFF000000 | (int) Long.parseLong(accent.trim(), 16);
             for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) l.remove(i--); // card files override built-ins
             l.add(s);
-        } catch (Exception e) { /* skip a broken film file */ }
+        } catch (IOException e) {
+            Log.w("Darkroom", "Could not read film profile: " + file, e);
+        } catch (IllegalArgumentException e) {
+            Log.w("Darkroom", "Invalid film profile: " + file, e);
+        }
     }
 
     private static double num(Properties p, String key, double def) {

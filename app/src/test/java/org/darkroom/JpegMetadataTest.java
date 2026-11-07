@@ -1,6 +1,9 @@
 package org.darkroom;
 
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -26,5 +29,24 @@ public class JpegMetadataTest {
         assertEquals(0xd8, jpeg[1] & 255);
         assertEquals(0xff, jpeg[jpeg.length - 2] & 255);
         assertEquals(0xd9, jpeg[jpeg.length - 1] & 255);
+    }
+
+    @Test public void encodesOddDimensionsAcrossMultipleRowWrites() throws Exception {
+        int width = 19, height = 21;
+        int[] pixels = new int[width * height];
+        java.util.Arrays.fill(pixels, 0xffc08040);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        JpegWriter writer = new JpegWriter(output, width, height, 92);
+        writer.writeRows(pixels, 0, width, 7);
+        writer.writeRows(pixels, 7 * width, width, height - 7);
+        writer.finish();
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(output.toByteArray()));
+        assertNotNull(image);
+        assertEquals(width, image.getWidth());
+        assertEquals(height, image.getHeight());
+        int color = image.getRGB(width - 1, height - 1);
+        assertTrue(Math.abs(((color >> 16) & 255) - 0xc0) < 8);
+        assertTrue(Math.abs(((color >> 8) & 255) - 0x80) < 8);
+        assertTrue(Math.abs((color & 255) - 0x40) < 8);
     }
 }

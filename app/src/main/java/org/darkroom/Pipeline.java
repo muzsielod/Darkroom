@@ -213,19 +213,6 @@ public class Pipeline {
             if (!directOutput) copyOutput(context, tmp, out, p);
             target.complete = true;
             p.onStage("Saving", 100);
-        } catch (MemoryException e) {
-            throw e;
-        } catch (IOException e) {
-            if (directOutput) {
-                File parent = out.getParentFile();
-                throw new IOException("Could not write output " + out.getAbsolutePath()
-                        + " (parent exists=" + (parent != null && parent.exists())
-                        + ", directory=" + (parent != null && parent.isDirectory())
-                        + ", writable=" + (parent != null && parent.canWrite())
-                        + ", storage=" + Environment.getExternalStorageState()
-                        + "): " + e.getMessage(), e);
-            }
-            throw scratchSpaceError(scratchDir, e);
         } finally {
             if (fo != null) { try { fo.close(); } catch (IOException e) { /* ignore */ } }
             if (!directOutput) tmp.delete();

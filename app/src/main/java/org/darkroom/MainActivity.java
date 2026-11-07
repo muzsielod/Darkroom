@@ -43,7 +43,7 @@ import java.util.List;
  * (and Back) goes back one screen; on the home screen it asks Exit or Minimize.
  */
 public class MainActivity extends Activity {
-    private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4, BUSY = 5;
+    private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, BUSY = 5;
     private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7
@@ -127,9 +127,6 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         root = new File(Environment.getExternalStorageDirectory(), "DCIM");
         dir = root;
-        stocks = FilmStock.all(this);
-        stock = Prefs.stock(this);
-        settings = Prefs.settings(this);
         if (Build.VERSION.SDK_INT >= 23 && !hasStoragePermission()) {
             requestPermissions(new String[] {
                 Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE }, 1);
@@ -145,14 +142,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        ProcessingGate.setForeground(true);
         if (queue != null) queue.setListener(manualListener);
         ui.removeCallbacks(refresh);
         ui.post(refresh);
     }
 
     @Override protected void onPause() {
-        ProcessingGate.setForeground(false);
         if (queue != null) queue.clearListener(manualListener);
         ui.removeCallbacks(refresh);
         ui.removeCallbacks(minimizeAfterDelete);
@@ -178,7 +173,12 @@ public class MainActivity extends Activity {
         begin();
     }
 
-    private void begin() { if (WatchService.running) showWatch(); else showHome(); }
+    private void begin() {
+        stocks = FilmStock.all(this);
+        stock = Prefs.stock(this);
+        settings = Prefs.settings(this);
+        if (WatchService.running) showWatch(); else showHome();
+    }
 
     // ---------- Home: film carousel ----------
     private int indexOfStock() {
@@ -274,10 +274,6 @@ public class MainActivity extends Activity {
             case BROWSE:
                 if (!dir.equals(root) && dir.getParentFile() != null) { dir = dir.getParentFile(); showBrowse(0); }
                 else showHome();
-                break;
-            case PROGRESS:
-                if (queue != null) queue.cancel();
-                else { selected.clear(); showHome(); }
                 break;
         }
     }
@@ -461,13 +457,6 @@ public class MainActivity extends Activity {
         boolean vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN;
         boolean horizontal = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
 
-        if (screen == PROGRESS) {
-            View button = findViewById(R.id.cancel);
-            if (button == null) return false;
-            if (isSelectKey(key)) return button.performClick();
-            if (step != 0) { button.requestFocus(); return true; }
-            return false;
-        }
         if (step != 0) {
             if (screen == BROWSE && horizontal) {
                 ListView list = (ListView) findViewById(R.id.list);
