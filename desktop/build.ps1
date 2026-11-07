@@ -1,0 +1,74 @@
+param(
+    [Parameter(Mandatory=$true)][string]$Jdk,
+    [Parameter(Mandatory=$true)][string]$DecoderZip,
+    [Parameter(Mandatory=$true)][string]$DcrawSourceZip,
+    [Parameter(Mandatory=$true)][string]$JpegSourceZip,
+    [Parameter(Mandatory=$true)][string]$Output,
+    [string]$RawSample
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$javac = Join-Path $Jdk 'bin\javac.exe'
+$java = Join-Path $Jdk 'bin\java.exe'
+$jar = Join-Path $Jdk 'bin\jar.exe'
+$jpackage = Join-Path $Jdk 'bin\jpackage.exe'
+foreach ($file in @($javac, $java, $jar, $jpackage, $DecoderZip, $DcrawSourceZip, $JpegSourceZip)) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing required file: $file" }
+}
+if ((Get-FileHash -LiteralPath $DecoderZip -Algorithm SHA256).Hash -ne '25400A47649B5CD1305B959FBF40CD98BDD2CAE051124BBE3E8E46A891A2994B') {
+    throw 'Unexpected dcraw release archive SHA-256'
+}
+if ((Get-FileHash -LiteralPath $DcrawSourceZip -Algorithm SHA256).Hash -ne '1A64609C163EA1812C00B8228F9437EB7DD92FC1D1D001793F23B9845FAC3137') {
+    throw 'Unexpected dcraw source archive SHA-256'
+}
+if ((Get-FileHash -LiteralPath $JpegSourceZip -Algorithm SHA256).Hash -ne '8CCB5C9241E33DD0DBB6D6DB6E883ECD849070DFABF57AE1CC451DF938C266CD') {
+    throw 'Unexpected libjpeg-turbo source archive SHA-256'
+}
+if (Test-Path -LiteralPath $Output) { throw "Output path already exists: $Output" }
+$Output = [System.IO.Path]::GetFullPath($Output)
+$classes = Join-Path $Output 'classes'
+$input = Join-Path $Output 'input'
+$testClasses = Join-Path $Output 'test-classes'
+New-Item -ItemType Directory -Force $classes, $input, $testClasses | Out-Null
+$shared = @('FilmStock.java', 'FilmLook.java', 'DevelopSettings.java') | ForEach-Object {
+    Join-Path $root "app\src\main\java\org\darkroom\$_"
+}
+$sources = @(Get-ChildItem (Join-Path $PSScriptRoot 'src') -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }) + $shared
+& $javac -encoding UTF-8 -d $classes $sources
+if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed' }
+$films = Join-Path $classes 'films'
+New-Item -ItemType Directory -Force $films | Out-Null
+$profiles = Get-ChildItem (Join-Path $root 'app\src\main\assets\films') -Filter '*.film'
+if ($profiles.Count -eq 0) { throw 'No built-in films found' }
+$profiles | Copy-Item -Destination $films
+$profiles.Name | Set-Content -Encoding ascii (Join-Path $films 'index.txt')
+& $jar --create --file (Join-Path $input 'darkroom-desktop.jar') --main-class org.darkroom.desktop.DarkroomDesktop -C $classes .
+if ($LASTEXITCODE -ne 0) { throw 'JAR creation failed' }
+Expand-Archive -LiteralPath $DecoderZip -DestinationPath $input
+Copy-Item -LiteralPath $DcrawSourceZip -Destination (Join-Path $input 'dcraw-source.zip')
+Copy-Item -LiteralPath $JpegSourceZip -Destination (Join-Path $input 'libjpeg-turbo-source.zip')
+Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $input 'LICENSE-Darkroom.txt')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $input 'README.txt')
+$src = Join-Path $Output 'darkroom-source'
+$srcDesktop = Join-Path $src 'desktop'
+$srcJava = Join-Path $src 'app\src\main\java\org\darkroom'
+$srcAssets = Join-Path $src 'app\src\main\assets'
+New-Item -ItemType Directory -Force $srcDesktop, $srcJava, $srcAssets | Out-Null
+Copy-Item -Recurse (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'test') -Destination $srcDesktop
+Copy-Item -LiteralPath $shared -Destination $srcJava
+Copy-Item -Recurse (Join-Path $root 'app\src\main\assets\films') -Destination $srcAssets
+Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $src
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'build.ps1') -Destination $srcDesktop
+Compress-Archive -Path (Join-Path $src '*') -DestinationPath (Join-Path $input 'darkroom-source.zip')
+$tests = @(Get-ChildItem (Join-Path $PSScriptRoot 'test') -Recurse -Filter '*.java' | ForEach-Object { $_.FullName })
+& $javac -encoding UTF-8 -cp $classes -d $testClasses $tests
+if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed' }
+$testArgs = @('-Djava.awt.headless=true', '-Xmx2g', '-cp', "$classes;$testClasses", 'org.darkroom.desktop.DesktopTest')
+if ($RawSample) { $testArgs += @($RawSample, (Join-Path $input 'dcraw.exe')) }
+& $java $testArgs
+if ($LASTEXITCODE -ne 0) { throw 'Desktop tests failed' }
+& $jpackage --type app-image --name Darkroom --input $input --dest $Output --main-jar darkroom-desktop.jar `
+    --main-class org.darkroom.desktop.DarkroomDesktop --java-options '-Ddarkroom.appdir=$APPDIR' --java-options '-Xmx2g'
+if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+Compress-Archive -Path (Join-Path $Output 'Darkroom') -DestinationPath (Join-Path $Output 'Darkroom-Windows.zip')
+Write-Output "Ready: $Output\Darkroom-Windows.zip"

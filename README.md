@@ -1,5 +1,9 @@
 # Darkroom
 
+For the separate Windows batch processor, including full-resolution JPEG and
+supported RAW input, see [desktop/README.md](desktop/README.md). Camera and PC
+share the built-in film profiles and can exchange custom `.film` files.
+
 Darkroom develops JPEGs on compatible Sony Android cameras into film-inspired images.
 It preserves the original JPEG and writes a separate `DRKxxxxx.JPG` alongside it.
 Shoot RAW+JPEG to retain the camera RAW as well: Darkroom does **not** decode or

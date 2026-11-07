@@ -1,0 +1,28 @@
+name: Build Windows desktop
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Download RAW decoder and source
+        shell: pwsh
+        run: |
+          curl.exe -L --fail --silent --show-error https://github.com/ncruces/dcraw/releases/download/v9.28.9-win/dcraw-windows.zip -o "$env:RUNNER_TEMP\dcraw.zip"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          curl.exe -L --fail --silent --show-error https://github.com/ncruces/dcraw/archive/37c3179fba556dbc53b14ac171a2d70d47b3fa1f.zip -o "$env:RUNNER_TEMP\dcraw-source.zip"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          curl.exe -L --fail --silent --show-error https://github.com/libjpeg-turbo/libjpeg-turbo/archive/refs/tags/3.0.3.zip -o "$env:RUNNER_TEMP\libjpeg-source.zip"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Test and package desktop app
+        shell: pwsh
+        run: |
+          .\desktop\build.ps1 -Jdk "$env:JAVA_HOME" -DecoderZip "$env:RUNNER_TEMP\dcraw.zip" -DcrawSourceZip "$env:RUNNER_TEMP\dcraw-source.zip" -JpegSourceZip "$env:RUNNER_TEMP\libjpeg-source.zip" -Output "$env:RUNNER_TEMP\darkroom-desktop"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Darkroom-Windows
+          path: ${{ runner.temp }}\darkroom-desktop\Darkroom-Windows.zip

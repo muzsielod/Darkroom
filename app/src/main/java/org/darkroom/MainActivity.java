@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
     }
 
     private void begin() {
-        stocks = FilmStock.all(this);
+        stocks = FilmCatalog.all(this);
         stock = Prefs.stock(this);
         settings = Prefs.settings(this);
         if (WatchService.running) showWatch(); else showHome();
