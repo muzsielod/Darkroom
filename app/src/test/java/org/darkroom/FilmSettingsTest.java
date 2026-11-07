@@ -28,6 +28,11 @@ public class FilmSettingsTest {
         assertFalse(Prefs.cameraLink(prefs));
         values.put("cameraLink", true);
         assertTrue(Prefs.cameraLink(prefs));
+        assertFalse(Prefs.dateImprint(prefs));
+        values.put("dateImprint", true);
+        assertTrue(Prefs.dateImprint(prefs));
+        values.put("dateImprint", false);
+        assertFalse(Prefs.dateImprint(prefs));
     }
 
     @Test public void initialValuesReflectStock() {

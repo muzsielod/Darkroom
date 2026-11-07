@@ -40,8 +40,10 @@
             android:max="100" android:minHeight="3dp" android:maxHeight="3dp" android:focusable="true" android:focusableInTouchMode="true"/>
     </LinearLayout>
 </ScrollView>
-    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-        android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
+    <ScrollView android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:fillViewport="true" android:focusable="false">
+    <LinearLayout android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical">
         <Button android:id="@+id/start" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="13sp" android:textStyle="bold"
             android:focusable="true" android:text="Start watching"/>
@@ -54,5 +56,9 @@
         <CheckBox android:id="@+id/camera_link" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:focusable="true"
             android:textSize="12sp" android:text="Link camera settings"/>
+        <CheckBox android:id="@+id/date_imprint" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:focusable="true"
+            android:textSize="12sp" android:text="Date and time imprint"/>
     </LinearLayout>
+    </ScrollView>
 </LinearLayout>

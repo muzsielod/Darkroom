@@ -10,6 +10,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
 import android.net.Uri;
+import android.media.ExifInterface;
 import android.graphics.Rect;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -143,6 +144,13 @@ public class Pipeline {
         try {
             int W = source.width(), H = source.height();
             if (W <= 0 || H <= 0) throw new IOException("Invalid image dimensions");
+            DateImprint imprint = null;
+            if (context != null && Prefs.dateImprint(context)) {
+                ExifInterface exif = new ExifInterface(glowFile.getAbsolutePath());
+                String date = DateImprint.format(exif.getAttribute("DateTimeOriginal"),
+                    exif.getAttribute(ExifInterface.TAG_DATETIME));
+                imprint = new DateImprint(date, W, H);
+            }
             FilmLook look = new FilmLook(st, s, seed, W, H);
             int margin = look.margin();
 
@@ -191,6 +199,7 @@ public class Pipeline {
                     continue;
                 }
                 look.process(inBuf, W, inRows, r0 - top, rows, outBuf, r0);
+                if (imprint != null) imprint.draw(outBuf, W, r0, rows);
                 checkCancelled(p);
                 jw.writeRows(outBuf, 0, W, rows);
                 r0 += rows;

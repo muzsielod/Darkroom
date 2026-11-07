@@ -65,6 +65,14 @@ clipped highlights. The full-resolution choice applies globally.
 Each film supplies initial slider values. Increasing a film's `profileRevision` resets
 that film's saved sliders to its new defaults, leaving other films unchanged.
 
+The global **Date and time imprint** option is off by default. When enabled, it burns
+an amber, seven-segment `YY-MM-DD HH:mm` timestamp into the lower-right corner of each
+developed JPEG; the original is untouched. It reads EXIF DateTimeOriginal when available,
+falling back to the JPEG's EXIF DateTime. On older Android versions the original-date
+tag may not be exposed; DateTime may reflect an edit rather than capture. If neither
+valid date is available, development fails with a message rather than inventing a time.
+The imprint follows the stored pixel orientation; Darkroom does not rotate portrait photos.
+
 ## Camera-settings link
 
 When enabled, loading a built-in film applies the mapping below; manually checking

@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7
     };
-    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back, R.id.fullres, R.id.camera_link };
+    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back, R.id.fullres, R.id.camera_link, R.id.date_imprint };
     private static final int[] BROWSE_ACTIONS = { R.id.next, R.id.view_photos, R.id.back };
     private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7 };
     private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7 };
@@ -312,6 +312,21 @@ public class MainActivity extends Activity {
                     c.setOnCheckedChangeListener(this);
                     showCameraLinkError(e.getMessage()
                         + (v ? " Camera settings may already have changed." : ""));
+                }
+            }
+        });
+        CheckBox dateImprint = (CheckBox) findViewById(R.id.date_imprint);
+        dateImprint.setChecked(Prefs.dateImprint(this));
+        dateImprint.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton c, boolean v) {
+                try {
+                    Prefs.setDateImprint(MainActivity.this, v);
+                } catch (IllegalStateException e) {
+                    c.setOnCheckedChangeListener(null);
+                    c.setChecked(Prefs.dateImprint(MainActivity.this));
+                    c.setOnCheckedChangeListener(this);
+                    activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Setting not saved")
+                        .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
                 }
             }
         });
