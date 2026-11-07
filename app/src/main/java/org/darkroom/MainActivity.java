@@ -45,8 +45,10 @@ public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4, BUSY = 5;
     private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
-        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.fullres, R.id.start, R.id.back
+        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.fullres
     };
+    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back };
+    private static final int[] BROWSE_ACTIONS = { R.id.next, R.id.view_photos, R.id.back };
     private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7 };
     private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7 };
     private static final String[] SLIDER_NAMES = {
@@ -72,6 +74,8 @@ public class MainActivity extends Activity {
     private boolean editing; // a settings slider has been "entered" so left/right/wheel change its value
     private List<File> browseEntries = new ArrayList<File>();
     private boolean browseHasUp;
+    private int browsePosition;
+    private int lastSettingControl = R.id.s0;
     private int manualIndex, manualTotal, manualPercent;
     private boolean deletePending;
     private boolean exitDialogShown;
@@ -209,13 +213,13 @@ public class MainActivity extends Activity {
                 return true;
             }
             public void onSelect(int i) { startWatching(); }
-            public void onOptions(int i) { showSettings(); slideIn(-1f); }
+            public void onOptions(int i) { showSettings(); slideIn(1f); }
             public void onFiles(int i) {
                 if (WatchService.running) {
                     Toast.makeText(MainActivity.this, "Stop watching before developing selected files", Toast.LENGTH_LONG).show();
                     return;
                 }
-                showBrowse(0); slideIn(1f);
+                showBrowse(0); slideIn(-1f);
             }
         });
         setContentView(v);
@@ -278,6 +282,7 @@ public class MainActivity extends Activity {
     private void showSettings() {
         screen = SETTINGS;
         editing = false;
+        lastSettingControl = R.id.s0;
         setContentView(R.layout.screen_settings);
         ((TextView) findViewById(R.id.title)).setText(stock.name + " - options");
         int[] values = { settings.highlightTone, settings.shadowTone, settings.grain, settings.detail,
@@ -292,11 +297,16 @@ public class MainActivity extends Activity {
         findViewById(R.id.start).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { startWatching(); }
         });
+        for (int id : SETTING_ACTIONS) findViewById(id).setFocusableInTouchMode(true);
+        cb.setFocusableInTouchMode(true);
         findViewById(R.id.back).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { goBack(); }
         });
         findViewById(R.id.s0).post(new Runnable() {
-            public void run() { findViewById(R.id.s0).requestFocus(); }
+            public void run() {
+                View slider = findViewById(R.id.s0);
+                if (screen == SETTINGS && slider != null) slider.requestFocus();
+            }
         });
     }
 
@@ -312,6 +322,7 @@ public class MainActivity extends Activity {
         final SeekBar bar = (SeekBar) findViewById(SLIDER_IDS[which]);
         bar.setFocusable(true);
         bar.setFocusableInTouchMode(true);
+        bar.setThumb(getResources().getDrawable(R.drawable.slider_thumb));
         bar.setProgress(value);
         bar.setKeyProgressIncrement(5);
         refreshSliderLabel(which);
@@ -374,8 +385,12 @@ public class MainActivity extends Activity {
             if (editing && f instanceof SeekBar) {
                 SeekBar bar = (SeekBar) f;
                 bar.setProgress(bar.getProgress() + d * Math.max(1, bar.getKeyProgressIncrement()));
-            } else moveFocus(SETTING_CONTROLS, d);
+            } else moveFocus(isSettingAction(f) ? SETTING_ACTIONS : SETTING_CONTROLS, d);
         }
+    }
+
+    private boolean isSettingAction(View view) {
+        return view != null && (view.getId() == R.id.start || view.getId() == R.id.back);
     }
 
     @Override public boolean onTrackballEvent(MotionEvent e) {
@@ -394,6 +409,7 @@ public class MainActivity extends Activity {
         else if (key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_DPAD_RIGHT
                 || key == KeyEvent.KEYCODE_PAGE_DOWN) step = 1;
         boolean vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN;
+        boolean horizontal = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
 
         if (screen == PROGRESS) {
             View button = findViewById(R.id.cancel);
@@ -403,7 +419,31 @@ public class MainActivity extends Activity {
             return false;
         }
         if (step != 0) {
-            if (screen == SETTINGS && vertical) { moveFocus(SETTING_CONTROLS, step); return true; }
+            if (screen == BROWSE && horizontal) {
+                ListView list = (ListView) findViewById(R.id.list);
+                if (step > 0 && list.hasFocus()) {
+                    if (list.getSelectedItemPosition() >= 0) browsePosition = list.getSelectedItemPosition();
+                    findViewById(R.id.next).requestFocus();
+                } else if (step < 0 && !list.hasFocus()) {
+                    list.requestFocus();
+                    if (list.getCount() > 0) list.setSelection(Math.min(browsePosition, list.getCount() - 1));
+                }
+                return true;
+            }
+            if (screen == SETTINGS && horizontal && !editing) {
+                View focus = getCurrentFocus();
+                if (step > 0 && !isSettingAction(focus)) {
+                    if (focus != null) lastSettingControl = focus.getId();
+                    findViewById(R.id.start).requestFocus();
+                } else if (step < 0 && isSettingAction(focus)) {
+                    findViewById(lastSettingControl).requestFocus();
+                }
+                return true;
+            }
+            if (screen == SETTINGS && vertical) {
+                moveFocus(isSettingAction(getCurrentFocus()) ? SETTING_ACTIONS : SETTING_CONTROLS, step);
+                return true;
+            }
             wheel(step);
             return true;
         }
@@ -627,6 +667,11 @@ public class MainActivity extends Activity {
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> p, View v, int pos, long id) { activateBrowseItem(pos); }
         });
+        browsePosition = Math.max(0, Math.min(position, Math.max(0, list.getCount() - 1)));
+        list.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) { browsePosition = pos; }
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
         Button next = (Button) findViewById(R.id.next);
         Button back = (Button) findViewById(R.id.back);
         Button viewer = (Button) findViewById(R.id.view_photos);
@@ -648,37 +693,22 @@ public class MainActivity extends Activity {
         });
         list.post(new Runnable() {
             public void run() {
+                if (screen != BROWSE || findViewById(R.id.list) != list) return;
                 list.requestFocus();
-                if (list.getCount() > 0) list.setSelection(Math.max(0, Math.min(position, list.getCount() - 1)));
+                if (list.getCount() > 0) list.setSelection(browsePosition);
             }
         });
     }
 
-    /** One step through the file list, then the "Develop selected" and "Back" buttons, wrapping around. */
+    /** Step within the focused column, wrapping at its ends. */
     private void browseStep(int d) {
         ListView list = (ListView) findViewById(R.id.list);
-        View next = findViewById(R.id.next), viewer = findViewById(R.id.view_photos), back = findViewById(R.id.back);
         if (list == null) return;
+        if (!list.hasFocus()) { moveFocus(BROWSE_ACTIONS, d); return; }
         int count = list.getCount();
-        if (next.hasFocus()) {
-            if (d < 0) { list.requestFocus(); if (count > 0) list.setSelection(count - 1); }
-            else viewer.requestFocus();
-            return;
-        }
-        if (viewer.hasFocus()) {
-            if (d < 0) next.requestFocus(); else back.requestFocus();
-            return;
-        }
-        if (back.hasFocus()) {
-            if (d < 0) viewer.requestFocus();
-            else { list.requestFocus(); if (count > 0) list.setSelection(0); }
-            return;
-        }
-        if (!list.hasFocus()) list.requestFocus();
-        int p = Math.max(0, list.getSelectedItemPosition()) + d;
-        if (p < 0) back.requestFocus();
-        else if (p >= count) next.requestFocus();
-        else list.setSelection(p);
+        if (count == 0) return;
+        browsePosition = (Math.max(0, list.getSelectedItemPosition()) + d + count) % count;
+        list.setSelection(browsePosition);
     }
 
     private void activateBrowseFocus() {

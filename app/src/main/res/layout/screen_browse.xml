@@ -3,8 +3,18 @@
     android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="6dp">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Develop existing JPEGs" android:textSize="20sp"/>
     <TextView android:id="@+id/path" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp"/>
-    <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
-    <Button android:id="@+id/next" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Develop selected"/>
-    <Button android:id="@+id/view_photos" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="View developed photos"/>
-    <Button android:id="@+id/back" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Back"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="horizontal">
+        <ListView android:id="@+id/list" android:layout_width="0dp"
+            android:layout_height="match_parent" android:layout_weight="2"/>
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
+            <Button android:id="@+id/next" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp" android:text="Develop selected"/>
+            <Button android:id="@+id/view_photos" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp" android:text="View developed photos"/>
+            <Button android:id="@+id/back" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp" android:text="Back"/>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

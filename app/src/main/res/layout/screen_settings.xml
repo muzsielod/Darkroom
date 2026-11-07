@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/settings_scroll"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:padding="8dp">
+<ScrollView
+    android:id="@+id/settings_scroll"
+    android:layout_width="0dp" android:layout_weight="2" android:layout_height="match_parent"
     android:fillViewport="true" android:focusable="false" android:focusableInTouchMode="false">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="8dp" android:descendantFocusability="afterDescendants">
+        android:orientation="vertical" android:descendantFocusability="afterDescendants">
         <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textSize="20sp" android:paddingBottom="4dp"/>
         <TextView android:id="@+id/settings_instructions" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="13sp"
-            android:text="WHEEL / UP / DOWN select | CENTER edit a slider, toggle or press | WHEEL / LEFT / RIGHT change the value while editing | DELETE = back"
+            android:text="UP / DOWN select | CENTER edit | LEFT / RIGHT adjust while editing, or move to actions | DELETE = back"
             android:paddingBottom="4dp"/>
         <TextView android:id="@+id/l0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp"/>
         <SeekBar android:id="@+id/s0" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -38,11 +41,15 @@
         <CheckBox android:id="@+id/fullres" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:focusable="true"
             android:text="Full resolution (off = half size, about 4x faster)"/>
-        <Button android:id="@+id/start" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:focusable="true"
-            android:text="Start watching"/>
-        <Button android:id="@+id/back" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:focusable="true"
-            android:text="Back"/>
     </LinearLayout>
 </ScrollView>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
+        <Button android:id="@+id/start" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp"
+            android:focusable="true" android:text="Start watching"/>
+        <Button android:id="@+id/back" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp"
+            android:focusable="true" android:text="Back"/>
+    </LinearLayout>
+</LinearLayout>
