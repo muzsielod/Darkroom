@@ -25,6 +25,7 @@ import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -330,6 +331,7 @@ public class MainActivity extends Activity {
             public void onFocusChange(View v, boolean focused) {
                 if (!focused) editing = false;
                 refreshSliderLabel(which);
+                if (focused) showFocusedProperty(which, bar);
             }
         });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -346,6 +348,22 @@ public class MainActivity extends Activity {
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
+        });
+    }
+
+    private void showFocusedProperty(final int which, final SeekBar bar) {
+        final ScrollView scroll = (ScrollView) findViewById(R.id.settings_scroll);
+        final View label = findViewById(SLIDER_LABEL_IDS[which]);
+        scroll.post(new Runnable() {
+            public void run() {
+                if (screen != SETTINGS || findViewById(R.id.settings_scroll) != scroll || !bar.hasFocus()) return;
+                int contentTop = scroll.getChildAt(0).getTop();
+                int top = contentTop + label.getTop() - scroll.getPaddingTop();
+                int bottom = contentTop + bar.getBottom() + scroll.getPaddingBottom();
+                int y = SettingsScrollPosition.forProperty(scroll.getScrollY(), scroll.getHeight(),
+                    top, bottom, which == 0);
+                scroll.scrollTo(0, y);
+            }
         });
     }
 
