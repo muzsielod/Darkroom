@@ -59,7 +59,8 @@ public class Prefs {
 
     public static boolean fullRes(Context c) { return sp(c).getBoolean("fullres", false); }
     public static void setFullRes(Context c, boolean v) { sp(c).edit().putBoolean("fullres", v).commit(); }
-    public static boolean cameraLink(Context c) { return sp(c).getBoolean("cameraLink", false); }
+    public static boolean cameraLink(Context c) { return cameraLink(sp(c)); }
+    static boolean cameraLink(SharedPreferences p) { return p.getBoolean("cameraLink", true); }
     public static void setCameraLink(Context c, boolean v) {
         if (!sp(c).edit().putBoolean("cameraLink", v).commit()) {
             throw new IllegalStateException("Could not save camera link preference");

@@ -10,6 +10,26 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FilmSettingsTest {
+    @Test public void cameraLinkDefaultsOnAndRespectsSavedChoice() {
+        final Map<String, Boolean> values = new HashMap<String, Boolean>();
+        SharedPreferences prefs = (SharedPreferences) Proxy.newProxyInstance(
+            FilmSettingsTest.class.getClassLoader(), new Class<?>[] { SharedPreferences.class },
+            new InvocationHandler() {
+                public Object invoke(Object proxy, Method method, Object[] args) {
+                    if ("getBoolean".equals(method.getName())) {
+                        Boolean value = values.get((String) args[0]);
+                        return value != null ? value : args[1];
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                }
+            });
+        assertTrue(Prefs.cameraLink(prefs));
+        values.put("cameraLink", false);
+        assertFalse(Prefs.cameraLink(prefs));
+        values.put("cameraLink", true);
+        assertTrue(Prefs.cameraLink(prefs));
+    }
+
     @Test public void initialValuesReflectStock() {
         FilmStock stock = new FilmStock("gold", "Gold", "");
         stock.grain = 0.45;

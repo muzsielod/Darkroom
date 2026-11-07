@@ -53,8 +53,9 @@ compress bright tones more strongly. Each built-in film has an initial value and
 its own adjustment. It cannot recover highlight detail already clipped in the camera JPEG;
 these initial film-specific values are starting points, not calibrated film measurements.
 
-**Link to camera settings** is off by default. Enabling it immediately applies the selected
-built-in film; loading a film reapplies its mapping:
+**Link to camera settings** is on by default when no preference has been saved. A previously
+saved choice, including off, is preserved. Loading a built-in film applies its mapping;
+checking the box manually also applies it immediately:
 
 | Film | Creative Style | White balance |
 |---|---|---|
