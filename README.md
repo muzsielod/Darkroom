@@ -111,10 +111,9 @@ Stop watching or exit the app to release it and conserve battery. The screen may
 and camera-specific power saving may override Android's wake lock. Manual development holds a
 wake lock only while processing.
 
-During watched image development, the busy screen shows the current photo number and percentage
-and clears when the attempt ends, including during waits between photos. For a manually selected
-batch it remains visible until the batch finishes. Other navigation is blocked while the busy
-screen is active. Press Delete once to minimize (after a short double-press window), or
+While a queued batch is active, the busy screen shows the current photo number and percentage.
+It remains visible between photos and clears when the queue has finished. Other navigation is
+blocked while the busy screen is active. Press Delete once to minimize (after a short double-press window), or
 twice quickly to choose Exit or Resume. Exit cancels manual work and stops the watcher; watched
 photos remain in the pending journal. New watched photos can increase the batch total.
 
