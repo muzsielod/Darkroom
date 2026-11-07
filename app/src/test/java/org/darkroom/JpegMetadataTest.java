@@ -2,8 +2,7 @@ package org.darkroom;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
-import java.awt.image.BufferedImage;
-import javax.imageio.ImageIO;
+import java.io.InputStream;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -40,11 +39,16 @@ public class JpegMetadataTest {
         writer.writeRows(pixels, 0, width, 7);
         writer.writeRows(pixels, 7 * width, width, height - 7);
         writer.finish();
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(output.toByteArray()));
+        // Android's test compile classpath omits desktop ImageIO, which is available on the test JVM.
+        Class<?> imageIo = Class.forName("javax.imageio.ImageIO");
+        Class<?> imageType = Class.forName("java.awt.image.BufferedImage");
+        Object image = imageIo.getMethod("read", InputStream.class)
+            .invoke(null, new ByteArrayInputStream(output.toByteArray()));
         assertNotNull(image);
-        assertEquals(width, image.getWidth());
-        assertEquals(height, image.getHeight());
-        int color = image.getRGB(width - 1, height - 1);
+        assertEquals(width, ((Integer) imageType.getMethod("getWidth").invoke(image)).intValue());
+        assertEquals(height, ((Integer) imageType.getMethod("getHeight").invoke(image)).intValue());
+        int color = ((Integer) imageType.getMethod("getRGB", int.class, int.class)
+            .invoke(image, width - 1, height - 1)).intValue();
         assertTrue(Math.abs(((color >> 16) & 255) - 0xc0) < 8);
         assertTrue(Math.abs(((color >> 8) & 255) - 0x80) < 8);
         assertTrue(Math.abs((color & 255) - 0x40) < 8);
