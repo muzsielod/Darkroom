@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7
     };
-    private static final int[] SETTING_ACTIONS = { R.id.fullres, R.id.camera_link, R.id.start, R.id.back };
+    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back, R.id.fullres, R.id.camera_link };
     private static final int[] BROWSE_ACTIONS = { R.id.next, R.id.view_photos, R.id.back };
     private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7 };
     private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7 };
@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
             queue = null;
             selected.clear();
             if (isFinishing()) return;
+            clearBusyExit();
             showHome();
             if (failures > 0) {
                 activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Development failed")
@@ -115,9 +116,7 @@ public class MainActivity extends Activity {
                 if (screen != BUSY) showBusy();
                 updateBusy();
             } else if (screen == BUSY) {
-                if (busyExitDialog != null) busyExitDialog.dismiss();
-                ui.removeCallbacks(minimizeAfterDelete);
-                deletePending = false;
+                clearBusyExit();
                 if (WatchService.running) showWatch(); else showHome();
             } else updateWatch();
             ui.postDelayed(this, 250);
@@ -321,8 +320,13 @@ public class MainActivity extends Activity {
             }
         });
         findViewById(R.id.settings_instructions).setFocusable(false);
-        findViewById(R.id.start).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { startWatching(); }
+        final Button start = (Button) findViewById(R.id.start);
+        start.setText(WatchService.running ? "Stop watching" : "Start watching");
+        start.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (WatchService.running) stopWatching();
+                else startWatching();
+            }
         });
         for (int id : SETTING_ACTIONS) findViewById(id).setFocusableInTouchMode(true);
         cb.setFocusableInTouchMode(true);
@@ -589,9 +593,16 @@ public class MainActivity extends Activity {
         int index = queue != null ? manualIndex : WatchService.busyIndex;
         int total = queue != null ? manualTotal : WatchService.busyTotal;
         int percent = queue != null ? manualPercent : WatchService.percent;
+        ((TextView) findViewById(R.id.busy_status)).setText(queue != null ? "" : WatchService.status);
         ((TextView) findViewById(R.id.busy_count)).setText(index + "/" + total);
         ((TextView) findViewById(R.id.busy_percent)).setText(percent + "%");
         ((ProgressBar) findViewById(R.id.busy_bar)).setProgress(percent);
+    }
+
+    private void clearBusyExit() {
+        if (busyExitDialog != null) busyExitDialog.dismiss();
+        ui.removeCallbacks(minimizeAfterDelete);
+        deletePending = false;
     }
 
     private void showBusyExitDialog() {
@@ -645,6 +656,11 @@ public class MainActivity extends Activity {
     }
 
     // ---------- Watching ----------
+    private void stopWatching() {
+        stopService(new Intent(this, WatchService.class));
+        showHome();
+    }
+
     private void showWatch() {
         screen = WATCH;
         setContentView(R.layout.screen_watch);
@@ -658,10 +674,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) { moveTaskToBack(true); }
         });
         ((Button) findViewById(R.id.stop)).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                stopService(new Intent(MainActivity.this, WatchService.class));
-                showHome();
-            }
+            public void onClick(View v) { stopWatching(); }
         });
         ((Button) findViewById(R.id.exit)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {

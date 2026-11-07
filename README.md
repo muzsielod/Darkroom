@@ -31,6 +31,8 @@ in an endless loop.
 Menus and lists scroll with the wheel / arrows (and a trackball-style wheel if the camera sends one).
 In the file browser and Options, Right moves to the fixed action column and Left returns to
 the list or the last selected setting. Up/Down moves within the focused column.
+The watching screen keeps **Stop watching** in its fixed action column; it is also available
+from Options while watching. After stopping, the file browser and film selection are available.
 Open **View photos** from the file browser or **View developed photos** from the watching screen. The viewer shows DRK JPEGs
 in DCIM and its immediate subfolders, newest first; use the wheel or arrow keys to browse and
 Delete/Back to return. Reopen the viewer to refresh its list. Previews are downsampled and do not
@@ -116,6 +118,8 @@ It remains visible between photos and clears when the queue has finished. Other 
 blocked while the busy screen is active. Press Delete once to minimize (after a short double-press window), or
 twice quickly to choose Exit or Resume. Exit cancels manual work and stops the watcher; watched
 photos remain in the pending journal. New watched photos can increase the batch total.
+For watched photos, the busy screen also shows whether Darkroom is developing, waiting for camera
+activity to settle, pausing between photos, or retrying after an error.
 
 ## Custom films
 The app loads built-in `.film` files and also looks for files ending in lowercase `.film` in

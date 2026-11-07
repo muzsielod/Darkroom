@@ -42,17 +42,17 @@
 </ScrollView>
     <LinearLayout android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
-        <CheckBox android:id="@+id/fullres" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:focusable="true"
-            android:textSize="12sp" android:text="Full resolution"/>
-        <CheckBox android:id="@+id/camera_link" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:focusable="true"
-            android:textSize="12sp" android:text="Link camera settings"/>
         <Button android:id="@+id/start" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="13sp" android:textStyle="bold"
             android:focusable="true" android:text="Start watching"/>
         <Button android:id="@+id/back" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="13sp" android:textStyle="bold"
             android:focusable="true" android:text="Back"/>
+        <CheckBox android:id="@+id/fullres" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:focusable="true"
+            android:textSize="12sp" android:text="Full resolution"/>
+        <CheckBox android:id="@+id/camera_link" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:focusable="true"
+            android:textSize="12sp" android:text="Link camera settings"/>
     </LinearLayout>
 </LinearLayout>
