@@ -177,7 +177,6 @@ public class WatchService extends Service {
                         if (outstanding == 0) { busyIndex = 1; busyTotal = 0; percent = 0; }
                         outstanding++;
                         busyTotal++;
-                        busy = true;
                         queue.add(f);
                     }
                 }
@@ -233,23 +232,28 @@ public class WatchService extends Service {
                                 if (stop || quiet.interrupted(generation)) throw new InterruptedException("Capture detected");
                                 output = Pipeline.unusedOutputFor(f);
                                 final String attemptDetails = recordAttempt(f, jobStock);
-                                Pipeline.process(this, f, output, getExternalCacheDir(),
-                                    jobStock, jobSettings,
-                                    new Pipeline.Progress() {
-                                        private int lastMilestone = -1;
-                                        public void onStage(String stage, int pct) {
-                                            status = "Developing " + f.getName() + " - " + stage;
-                                            percent = pct;
-                                            int milestone = pct / 10;
-                                            if (milestone != lastMilestone) {
-                                                lastMilestone = milestone;
-                                                updateAttempt(attemptDetails, stage, pct);
+                                busy = true;
+                                try {
+                                    Pipeline.process(this, f, output, getExternalCacheDir(),
+                                        jobStock, jobSettings,
+                                        new Pipeline.Progress() {
+                                            private int lastMilestone = -1;
+                                            public void onStage(String stage, int pct) {
+                                                status = "Developing " + f.getName() + " - " + stage;
+                                                percent = pct;
+                                                int milestone = pct / 10;
+                                                if (milestone != lastMilestone) {
+                                                    lastMilestone = milestone;
+                                                    updateAttempt(attemptDetails, stage, pct);
+                                                }
                                             }
-                                        }
-                                        public boolean isCancelled() {
-                                            return stop || quiet.interrupted(generation);
-                                        }
-                                    });
+                                            public boolean isCancelled() {
+                                                return stop || quiet.interrupted(generation);
+                                            }
+                                        });
+                                } finally {
+                                    busy = false;
+                                }
                             }
                             journal.remove(f.getAbsolutePath());
                             synchronized (wakeGuard) {

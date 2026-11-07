@@ -29,7 +29,7 @@ in an endless loop.
 | Shutter half/full press | | Minimize the app without stopping an active watcher |
 
 Menus and lists scroll with the wheel / arrows (and a trackball-style wheel if the camera sends one).
-In the file browser and Options, Right moves to the fixed action buttons and Left returns to
+In the file browser and Options, Right moves to the fixed action column and Left returns to
 the list or the last selected setting. Up/Down moves within the focused column.
 Open **View photos** from the file browser or **View developed photos** from the watching screen. The viewer shows DRK JPEGs
 in DCIM and its immediate subfolders, newest first; use the wheel or arrow keys to browse and
@@ -51,8 +51,8 @@ compress bright tones more strongly. Each built-in film has an initial value and
 its own adjustment. It cannot recover highlight detail already clipped in the camera JPEG;
 these initial film-specific values are starting points, not calibrated film measurements.
 
-**Link to camera settings** is off by default. When enabled, loading one of the six built-in
-films sets the camera's Creative Style (Standard for colour, B&W for T-Max), clears Picture
+**Link to camera settings** is off by default. Enabling it immediately applies the selected
+built-in film; loading a built-in film also sets the camera's Creative Style (Standard for colour, B&W for T-Max), clears Picture
 Effect, sets contrast, saturation and sharpness to neutral, and selects Auto white balance
 (4000 K for 800T). The camera settings can be changed manually; stopping the watcher and
 loading the film again reapplies them. This does not change Darkroom's processing, exposure,
@@ -111,8 +111,10 @@ Stop watching or exit the app to release it and conserve battery. The screen may
 and camera-specific power saving may override Android's wake lock. Manual development holds a
 wake lock only while processing.
 
-While a batch is active, the busy screen shows the current photo number and percentage. Other
-navigation is blocked. Press Delete once to minimize (after a short double-press window), or
+During watched image development, the busy screen shows the current photo number and percentage
+and clears when the attempt ends, including during waits between photos. For a manually selected
+batch it remains visible until the batch finishes. Other navigation is blocked while the busy
+screen is active. Press Delete once to minimize (after a short double-press window), or
 twice quickly to choose Exit or Resume. Exit cancels manual work and stops the watcher; watched
 photos remain in the pending journal. New watched photos can increase the batch total.
 

@@ -46,9 +46,9 @@ public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4, BUSY = 5;
     private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
-        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.fullres, R.id.camera_link
+        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7
     };
-    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back };
+    private static final int[] SETTING_ACTIONS = { R.id.fullres, R.id.camera_link, R.id.start, R.id.back };
     private static final int[] BROWSE_ACTIONS = { R.id.next, R.id.view_photos, R.id.back };
     private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7 };
     private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7 };
@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private int manualIndex, manualTotal, manualPercent;
     private boolean deletePending;
     private boolean exitDialogShown;
+    private AlertDialog busyExitDialog;
     private final DevelopQueue.Listener manualListener = new DevelopQueue.Listener() {
         public void onProgress(int i, int n, String name, String st, int pct) {
             manualIndex = i + 1;
@@ -114,6 +115,9 @@ public class MainActivity extends Activity {
                 if (screen != BUSY) showBusy();
                 updateBusy();
             } else if (screen == BUSY) {
+                if (busyExitDialog != null) busyExitDialog.dismiss();
+                ui.removeCallbacks(minimizeAfterDelete);
+                deletePending = false;
                 if (WatchService.running) showWatch(); else showHome();
             } else updateWatch();
             ui.postDelayed(this, 250);
@@ -298,7 +302,23 @@ public class MainActivity extends Activity {
         cameraLink.setChecked(Prefs.cameraLink(this));
         cameraLink.setFocusableInTouchMode(true);
         cameraLink.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setCameraLink(MainActivity.this, v); }
+            public void onCheckedChanged(CompoundButton c, boolean v) {
+                try {
+                    if (v) applyCameraLink();
+                    Prefs.setCameraLink(MainActivity.this, v);
+                } catch (CameraLink.Failure e) {
+                    c.setOnCheckedChangeListener(null);
+                    c.setChecked(false);
+                    c.setOnCheckedChangeListener(this);
+                    showCameraLinkError(e.getMessage());
+                } catch (IllegalStateException e) {
+                    c.setOnCheckedChangeListener(null);
+                    c.setChecked(Prefs.cameraLink(MainActivity.this));
+                    c.setOnCheckedChangeListener(this);
+                    showCameraLinkError(e.getMessage()
+                        + (v ? " Camera settings may already have changed." : ""));
+                }
+            }
         });
         findViewById(R.id.settings_instructions).setFocusable(false);
         findViewById(R.id.start).setOnClickListener(new View.OnClickListener() {
@@ -414,7 +434,9 @@ public class MainActivity extends Activity {
     }
 
     private boolean isSettingAction(View view) {
-        return view != null && (view.getId() == R.id.start || view.getId() == R.id.back);
+        if (view == null) return false;
+        for (int id : SETTING_ACTIONS) if (view.getId() == id) return true;
+        return false;
     }
 
     @Override public boolean onTrackballEvent(MotionEvent e) {
@@ -580,6 +602,7 @@ public class MainActivity extends Activity {
             .setMessage("Exit stops processing. Watched photos remain pending.")
             .setPositiveButton("Exit", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int which) {
+                    if (!isBusy()) return;
                     if (queue != null) queue.cancel();
                     stopService(new Intent(MainActivity.this, WatchService.class));
                     finish();
@@ -588,9 +611,20 @@ public class MainActivity extends Activity {
             .setNegativeButton("Resume", null)
             .create();
         dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            public void onDismiss(DialogInterface d) { exitDialogShown = false; }
+            public void onDismiss(DialogInterface d) { exitDialogShown = false; busyExitDialog = null; }
         });
+        busyExitDialog = dialog;
         dialog.show();
+    }
+
+    private void applyCameraLink() throws CameraLink.Failure {
+        if (!stock.builtIn) throw new CameraLink.Failure("Camera link supports built-in films only.");
+        CameraLink.apply(CameraStore.open(), stock.id, stock.bw);
+    }
+
+    private void showCameraLinkError(String message) {
+        activeDialog = new AlertDialog.Builder(this).setTitle("Camera settings not linked")
+            .setMessage(message).setPositiveButton("OK", null).show();
     }
 
     private void startWatching() {
@@ -598,11 +632,9 @@ public class MainActivity extends Activity {
         if (showInterruptionIfPresent()) return;
         if (Prefs.cameraLink(this)) {
             try {
-                if (!stock.builtIn) throw new CameraLink.Failure("Camera link supports built-in films only.");
-                CameraLink.apply(CameraStore.open(), stock.id, stock.bw);
+                applyCameraLink();
             } catch (CameraLink.Failure e) {
-                activeDialog = new AlertDialog.Builder(this).setTitle("Camera settings not linked")
-                    .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+                showCameraLinkError(e.getMessage());
                 return;
             }
         }
