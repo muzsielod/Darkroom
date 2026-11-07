@@ -41,6 +41,9 @@
         <CheckBox android:id="@+id/fullres" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:focusable="true"
             android:text="Full resolution (off = half size, about 4x faster)"/>
+        <CheckBox android:id="@+id/camera_link" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:focusable="true"
+            android:text="Link to camera settings (A7 firmware 3.20)"/>
     </LinearLayout>
 </ScrollView>
     <LinearLayout android:layout_width="0dp" android:layout_weight="1"

@@ -50,6 +50,16 @@ Highlight Rolloff is separate from H-Tone: 0 disables the shoulder, and higher v
 compress bright tones more strongly. Each built-in film has an initial value and remembers
 its own adjustment. It cannot recover highlight detail already clipped in the camera JPEG;
 these initial film-specific values are starting points, not calibrated film measurements.
+
+**Link to camera settings** is off by default. When enabled, loading one of the six built-in
+films sets the camera's Creative Style (Standard for colour, B&W for T-Max), clears Picture
+Effect, sets contrast, saturation and sharpness to neutral, and selects Auto white balance
+(4000 K for 800T). The camera settings can be changed manually; loading the film reapplies
+them. This does not change Darkroom's processing, exposure, focus, file quality or RAW files.
+The experimental link is restricted to Sony ILCE-7 firmware 3.20; custom film files are not
+supported. A camera can refuse a setting or fail partway through; Darkroom attempts to restore
+the previous settings and reports failures, but cannot guarantee restoration after a power loss.
+Check the camera menus and test before using it for important photos.
 The 800T-inspired stock is a cool-toned starting point for night and mixed-light scenes.
 Its halation slider controls the app's approximate warm glow around bright lights; camera
 white balance and the scene's lighting still affect the result.

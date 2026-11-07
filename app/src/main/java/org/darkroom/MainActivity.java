@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, PROGRESS = 4, BUSY = 5;
     private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
-        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.fullres
+        R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.fullres, R.id.camera_link
     };
     private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back };
     private static final int[] BROWSE_ACTIONS = { R.id.next, R.id.view_photos, R.id.back };
@@ -293,6 +293,12 @@ public class MainActivity extends Activity {
         cb.setChecked(Prefs.fullRes(this));
         cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setFullRes(MainActivity.this, v); }
+        });
+        CheckBox cameraLink = (CheckBox) findViewById(R.id.camera_link);
+        cameraLink.setChecked(Prefs.cameraLink(this));
+        cameraLink.setFocusableInTouchMode(true);
+        cameraLink.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setCameraLink(MainActivity.this, v); }
         });
         findViewById(R.id.settings_instructions).setFocusable(false);
         findViewById(R.id.start).setOnClickListener(new View.OnClickListener() {
@@ -590,6 +596,16 @@ public class MainActivity extends Activity {
     private void startWatching() {
         if (WatchService.running && !WatchService.recoveryBlocked) { showWatch(); return; }
         if (showInterruptionIfPresent()) return;
+        if (Prefs.cameraLink(this)) {
+            try {
+                if (!stock.builtIn) throw new CameraLink.Failure("Camera link supports built-in films only.");
+                CameraLink.apply(CameraStore.open(), stock.id, stock.bw);
+            } catch (CameraLink.Failure e) {
+                activeDialog = new AlertDialog.Builder(this).setTitle("Camera settings not linked")
+                    .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+                return;
+            }
+        }
         Prefs.save(this, settings);
         Intent i = new Intent(this, WatchService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);

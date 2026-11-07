@@ -27,6 +27,7 @@ public class FilmStock {
     public double shadowR, shadowG, shadowB;                       // tint added in shadows (0..1 scale)
     public double highR, highG, highB;                             // tint added in highlights
     public boolean bw;
+    public boolean builtIn;
     public double grain = 0.4;       // 0..1 base strength
     public int grainSize = 1;        // grain cell in pixels (at ~3MP working size)
     public double halation = 0.3;    // 0..1 base strength
@@ -56,7 +57,7 @@ public class FilmStock {
             for (int i = 0; names != null && i < names.length; i++) {
                 if (!names[i].endsWith(".film")) continue;
                 InputStream in = c.getAssets().open("films/" + names[i]);
-                try { add(l, names[i], in); } finally { in.close(); }
+                try { add(l, names[i], in, true); } finally { in.close(); }
             }
         } catch (IOException e) { /* fall through to the fallback below */ }
         try {
@@ -64,7 +65,7 @@ public class FilmStock {
             for (int i = 0; files != null && i < files.length; i++) {
                 if (!files[i].getName().endsWith(".film")) continue;
                 InputStream in = new FileInputStream(files[i]);
-                try { add(l, files[i].getName(), in); } finally { in.close(); }
+                try { add(l, files[i].getName(), in, false); } finally { in.close(); }
             }
         } catch (Exception e) { /* optional folder, ignore */ }
         if (l.isEmpty()) l.add(new FilmStock("neutral", "Neutral", "No film look"));
@@ -77,13 +78,14 @@ public class FilmStock {
         return l;
     }
 
-    private static void add(List<FilmStock> l, String file, InputStream in) {
+    private static void add(List<FilmStock> l, String file, InputStream in, boolean builtIn) {
         try {
             Properties p = new Properties();
             p.load(in);
             String id = file.substring(0, file.length() - 5);
             String name = p.getProperty("name", id).trim();
             FilmStock s = new FilmStock(id, name, p.getProperty("description", "").trim());
+            s.builtIn = builtIn;
             s.order = (int) num(p, "order", 100);
             s.contrast = num(p, "contrast", s.contrast); s.black = num(p, "black", s.black);
             s.white = num(p, "white", s.white); s.sat = num(p, "sat", s.sat);

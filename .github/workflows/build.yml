@@ -12,6 +12,10 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
+      - name: Build legacy camera settings interface
+        run: |
+          sdkmanager "ndk;16.1.4479499"
+          "$ANDROID_HOME/ndk/16.1.4479499/ndk-build" NDK_PROJECT_PATH="$PWD" APP_BUILD_SCRIPT="$PWD/app/src/main/jni/Android.mk" NDK_APPLICATION_MK="$PWD/app/src/main/jni/Application.mk" NDK_LIBS_OUT="$PWD/app/src/main/jniLibs" NDK_OUT="$RUNNER_TEMP/darkroom-ndk"
       - uses: gradle/actions/setup-gradle@v3
         with: { gradle-version: '7.5.1' }
       - name: Build
