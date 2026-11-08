@@ -80,26 +80,33 @@ public class Pipeline {
     public static synchronized void process(Context context, File in, File out, File scratchDir, FilmStock stock,
             DevelopSettings s, Progress p)
             throws InterruptedException, IOException {
+        process(context, in, out, scratchDir, stock, s, p,
+            context == null || Prefs.fullRes(context), context != null && Prefs.dateImprint(context));
+    }
+
+    static synchronized void process(Context context, File in, File out, File scratchDir, FilmStock stock,
+            DevelopSettings s, Progress p, boolean fullRes, boolean dateImprint)
+            throws InterruptedException, IOException {
         if (scratchDir != null) ensureScratchDirectory(scratchDir);
         checkCancelled(p);
         p.onStage("Reading JPEG", 2);
-        int sample = context == null || Prefs.fullRes(context) ? 1 : 2;
+        int sample = fullRes ? 1 : 2;
         try {
-            develop(context, in, out, scratchDir, stock, s, p, out.getName().hashCode(), sample);
+            develop(context, in, out, scratchDir, stock, s, p, out.getName().hashCode(), sample, dateImprint);
         } catch (OutOfMemoryError e) {
             throw new MemoryException(e);
         }
     }
 
     private static void develop(Context context, final File src, File out, File scratchDir, FilmStock st,
-            DevelopSettings s, Progress p, int seed, final int sample)
+            DevelopSettings s, Progress p, int seed, final int sample, boolean dateImprint)
             throws IOException, InterruptedException {
         final BitmapRegionDecoder dec = BitmapRegionDecoder.newInstance(src.getAbsolutePath(), false);
         final int w = dec.getWidth() / sample, h = dec.getHeight() / sample;
         final BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inSampleSize = sample;
         try {
-            developRows(context, src, out, scratchDir, st, s, p, seed, new PixelSource() {
+            developRows(context, src, out, scratchDir, st, s, p, seed, dateImprint, new PixelSource() {
                 public int width() { return w; }
                 public int height() { return h; }
                 public void readRows(int top, int rows, int[] pixels) throws IOException {
@@ -128,7 +135,7 @@ public class Pipeline {
     }
 
     private static void developRows(Context context, File glowFile, File out,
-            File scratchDir, FilmStock st, DevelopSettings s, Progress p, int seed, PixelSource source)
+            File scratchDir, FilmStock st, DevelopSettings s, Progress p, int seed, boolean dateImprint, PixelSource source)
             throws IOException, InterruptedException {
         boolean directOutput = scratchDir == null;
         File tmp = out;
@@ -145,7 +152,7 @@ public class Pipeline {
             int W = source.width(), H = source.height();
             if (W <= 0 || H <= 0) throw new IOException("Invalid image dimensions");
             DateImprint imprint = null;
-            if (context != null && Prefs.dateImprint(context)) {
+            if (context != null && dateImprint) {
                 ExifInterface exif = new ExifInterface(glowFile.getAbsolutePath());
                 String date = DateImprint.format(exif.getAttribute("DateTimeOriginal"),
                     exif.getAttribute(ExifInterface.TAG_DATETIME));

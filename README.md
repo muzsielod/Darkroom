@@ -158,6 +158,12 @@ The watcher holds a partial CPU wake lock even while idle or minimized. Stop wat
 or exit to release it and conserve battery. Manual development holds a wake lock for
 the batch. The screen may still turn off and camera power management may override it.
 
+Each development attempt runs in a separate short-lived process. The app waits for
+its result and process exit before starting another photo, so Android can reclaim
+that process's memory. A worker interruption stops processing without marking the
+photo successful; watched photos remain in the journal and a partial output may
+remain. This behavior still requires physical-camera validation.
+
 ### Diagnostic test
 
 On the home screen, hold Delete for about 1.3 seconds, choose **Select photos**, and
@@ -185,6 +191,8 @@ including detections, attempts, milestones, errors and successful outputs. It re
 enabled until **Disable logs** is chosen in the long-press menu; stop watching before
 changing this setting. Watched processing stops if its diagnostic log cannot be written.
 Logging adds storage writes and processing overhead.
+Development-test logs include worker PID and native memory at milestones and an
+exit entry after worker death; other memory snapshots are from the main app process.
 
 For a focused memory test, choose **Decoder memory (one photo)** instead, then select
 exactly one existing JPEG. The test opens and recycles its region decoder three times,
@@ -192,6 +200,8 @@ logging memory before and after each operation and after requesting garbage coll
 It does not develop or alter the photo. The request does not guarantee garbage collection
 or native memory release. The precautionary memory limits also apply to this test;
 stop it with double-Delete and Exit. Keep the camera attended.
+The decoder-only test runs in the main app process; after it ends, power the camera
+off once writes have finished to reclaim any memory it retained.
 
 ## Custom films
 

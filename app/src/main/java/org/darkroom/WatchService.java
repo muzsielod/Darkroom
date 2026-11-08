@@ -264,7 +264,7 @@ public class WatchService extends Service {
                                 if (watchLog != null && !trace("BEGIN " + attemptDetails + " attempt=" + attempt
                                         + " output=" + output.getAbsolutePath() + "; " + memorySnapshot()))
                                     throw new InterruptedException("Diagnostic log failed");
-                                Pipeline.process(this, f, output, getExternalCacheDir(),
+                                WorkerClient.process(this, f, output, getExternalCacheDir(),
                                     jobStock, jobSettings,
                                     new Pipeline.Progress() {
                                         private int lastMilestone = -1;
@@ -311,6 +311,13 @@ public class WatchService extends Service {
                                 trace("FAIL " + f.getAbsolutePath() + " attempt=" + attempt + " " + e.toString()
                                     + "; " + memorySnapshot());
                             if (stop) break;
+                            if (e instanceof WorkerClient.WorkerFailure) {
+                                updateFailure(e.getMessage());
+                                lastError = "Worker stopped; pending photos retained: " + e.getMessage();
+                                stop = true;
+                                stopSelf();
+                                break;
+                            }
                             if (e instanceof Pipeline.MemoryException || e instanceof MemoryGuard.LimitException) {
                                 if (e instanceof MemoryGuard.LimitException) clearDiagnostic = true;
                                 else updateFailure("Not enough memory during development");

@@ -137,10 +137,24 @@ final class DiagnosticQueue extends Thread {
                             }
                             final long started = SystemClock.elapsedRealtime();
                             synchronized (Pipeline.class) {
-                                Pipeline.process(context, input, output, context.getExternalCacheDir(), stock, settings,
-                                    new Pipeline.Progress() {
+                                WorkerClient.process(context, input, output, context.getExternalCacheDir(), stock, settings,
+                                    new WorkerClient.MemoryProgress() {
                                         private int milestone = -1;
                                         private String lastStage = "";
+                                        private int memoryMilestone = -1;
+                                        public void onWorkerMemory(int pid, long bytes, String workerStage, int pct) {
+                                            int m = pct / 10;
+                                            if (m == memoryMilestone) return;
+                                            memoryMilestone = m;
+                                            try { record.write("WORKER " + run + " pid=" + pid + " native=" + bytes
+                                                + " stage=" + workerStage + " percent=" + pct); }
+                                            catch (IOException e) { throw new LogFailure(e); }
+                                        }
+                                        public void onWorkerExit(int pid, long bytes) {
+                                            try { record.write("WORKER_EXIT " + run + " pid=" + pid
+                                                + " final_native=" + bytes + "; parent_" + memory()); }
+                                            catch (IOException e) { throw new LogFailure(e); }
+                                        }
                                         public void onStage(String next, int pct) {
                                             progress(current, next, pct);
                                             int m = pct / 10;

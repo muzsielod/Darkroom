@@ -15,5 +15,7 @@
         </activity>
         <activity android:name=".ViewerActivity" android:label="Developed photos"/>
         <service android:name=".WatchService"/>
+        <service android:name=".DevelopWorkerService" android:process=":develop"
+            android:exported="false"/>
     </application>
 </manifest>
