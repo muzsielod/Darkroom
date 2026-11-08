@@ -47,6 +47,7 @@ public class GuiTest {
             SwingUtilities.invokeAndWait(() -> {
                 try {
                     DarkroomDesktop frame = new DarkroomDesktop(preferences);
+                    if (frame.getIconImages().isEmpty()) throw new AssertionError("application window icon missing");
                     app[0] = frame;
                     Method add = frame.getClass().getDeclaredMethod("addFiles", java.util.List.class);
                     add.setAccessible(true);

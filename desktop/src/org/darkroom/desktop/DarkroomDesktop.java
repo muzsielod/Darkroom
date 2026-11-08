@@ -18,6 +18,7 @@ import java.util.prefs.Preferences;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableColumn;
+import javax.imageio.ImageIO;
 
 public final class DarkroomDesktop extends JFrame {
     private final Preferences prefs;
@@ -56,6 +57,12 @@ public final class DarkroomDesktop extends JFrame {
     DarkroomDesktop(Preferences prefs) throws IOException {
         super("Darkroom - Windows");
         this.prefs = prefs;
+        try (java.io.InputStream icon = DarkroomDesktop.class.getResourceAsStream("/camera-icon.png")) {
+            if (icon == null) throw new IOException("Application icon is missing");
+            java.awt.image.BufferedImage image = ImageIO.read(icon);
+            if (image == null) throw new IOException("Application icon is invalid");
+            setIconImage(image);
+        }
         String defaultDecoder = Paths.get(System.getProperty("darkroom.appdir", System.getProperty("user.dir")), "dcraw.exe").toString();
         decoder = Paths.get(prefs.get("decoder", defaultDecoder));
         String directory = prefs.get("profiles", "");

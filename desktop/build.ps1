@@ -36,6 +36,9 @@ $shared = @('FilmStock.java', 'FilmLook.java', 'DevelopSettings.java') | ForEach
 $sources = @(Get-ChildItem (Join-Path $PSScriptRoot 'src') -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }) + $shared
 & $javac -encoding UTF-8 -d $classes $sources
 if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed' }
+$icon = Join-Path $Output 'darkroom.ico'
+& $java '-Djava.awt.headless=true' -cp $classes org.darkroom.desktop.CameraIcon (Join-Path $classes 'camera-icon.png') $icon
+if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
 $films = Join-Path $classes 'films'
 New-Item -ItemType Directory -Force $films | Out-Null
 $profiles = Get-ChildItem (Join-Path $root 'app\src\main\assets\films') -Filter '*.film'
@@ -68,7 +71,7 @@ if ($RawSample) { $testArgs += @($RawSample, (Join-Path $input 'dcraw.exe')) }
 & $java $testArgs
 if ($LASTEXITCODE -ne 0) { throw 'Desktop tests failed' }
 & $jpackage --type app-image --name Darkroom --input $input --dest $Output --main-jar darkroom-desktop.jar `
-    --main-class org.darkroom.desktop.DarkroomDesktop --java-options '-Ddarkroom.appdir=$APPDIR' --java-options '-Xmx2g'
+    --main-class org.darkroom.desktop.DarkroomDesktop --icon $icon --java-options '-Ddarkroom.appdir=$APPDIR' --java-options '-Xmx2g'
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
 Compress-Archive -Path (Join-Path $Output 'Darkroom') -DestinationPath (Join-Path $Output 'Darkroom-Windows.zip')
 Write-Output "Ready: $Output\Darkroom-Windows.zip"
