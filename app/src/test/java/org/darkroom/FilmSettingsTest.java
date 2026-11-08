@@ -62,6 +62,80 @@ public class FilmSettingsTest {
         assertFalse(java.util.Arrays.equals(clean, grain));
     }
 
+    @Test public void grainHasSpatiallyClusteredTexture() {
+        int width = 128, height = 96;
+        int[] source = new int[width * height], result = new int[source.length];
+        java.util.Arrays.fill(source, 0xff808080);
+        FilmStock stock = new FilmStock("test", "Test", "");
+        DevelopSettings settings = new DevelopSettings();
+        settings.grain = 100;
+        new FilmLook(stock, settings, 17, width, height).process(source, width, height, 0, height, result, 0);
+
+        long adjacentDifference = 0, distantDifference = 0;
+        int adjacentCount = 0, distantCount = 0;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width - 24; x++) {
+                adjacentDifference += Math.abs((result[y * width + x] & 255)
+                    - (result[y * width + x + 1] & 255));
+                distantDifference += Math.abs((result[y * width + x] & 255)
+                    - (result[y * width + x + 24] & 255));
+                adjacentCount++;
+                distantCount++;
+            }
+        }
+        assertTrue("nearby grain should vary more smoothly",
+            adjacentDifference * distantCount < distantDifference * adjacentCount);
+    }
+
+    @Test public void grainIsReducedInDeepShadowsAndHighlights() {
+        int width = 128, height = 96;
+        int[] dark = new int[width * height], mid = new int[dark.length], bright = new int[dark.length];
+        java.util.Arrays.fill(dark, 0xff101010);
+        java.util.Arrays.fill(mid, 0xff808080);
+        java.util.Arrays.fill(bright, 0xfff0f0f0);
+        int[] darkResult = new int[dark.length], midResult = new int[dark.length], brightResult = new int[dark.length];
+        FilmStock stock = new FilmStock("test", "Test", "");
+        DevelopSettings settings = new DevelopSettings();
+        settings.grain = 100;
+        FilmLook look = new FilmLook(stock, settings, 23, width, height);
+        look.process(dark, width, height, 0, height, darkResult, 0);
+        look.process(mid, width, height, 0, height, midResult, 0);
+        look.process(bright, width, height, 0, height, brightResult, 0);
+        assertTrue(variance(midResult) > variance(darkResult));
+        assertTrue(variance(midResult) > variance(brightResult));
+    }
+
+    @Test public void grainIsConsistentAcrossStripBoundaries() {
+        int width = 40, height = 31, stripRows = 7;
+        int[] source = new int[width * height], whole = new int[source.length], strips = new int[source.length];
+        java.util.Arrays.fill(source, 0xff808080);
+        FilmStock stock = new FilmStock("test", "Test", "");
+        DevelopSettings settings = new DevelopSettings();
+        settings.grain = 100;
+        new FilmLook(stock, settings, 31, width, height).process(source, width, height, 0, height, whole, 0);
+        FilmLook stripLook = new FilmLook(stock, settings, 31, width, height);
+        for (int y = 0; y < height; y += stripRows) {
+            int rows = Math.min(stripRows, height - y);
+            int[] input = new int[width * rows], output = new int[width * rows];
+            System.arraycopy(source, y * width, input, 0, input.length);
+            stripLook.process(input, width, rows, 0, rows, output, y);
+            System.arraycopy(output, 0, strips, y * width, output.length);
+        }
+        assertArrayEquals(whole, strips);
+    }
+
+    private static double variance(int[] pixels) {
+        double mean = 0;
+        for (int pixel : pixels) mean += pixel & 255;
+        mean /= pixels.length;
+        double variance = 0;
+        for (int pixel : pixels) {
+            double difference = (pixel & 255) - mean;
+            variance += difference * difference;
+        }
+        return variance / pixels.length;
+    }
+
     @Test public void blackAndWhiteStaysMonochromeAtMaximumSaturation() {
         FilmStock stock = new FilmStock("bw", "BW", "");
         stock.bw = true;

@@ -61,6 +61,8 @@ at 50. Detail below 50 applies chroma noise reduction; above 50 applies sharpeni
 Grain and halation are off at 0. Contrast and saturation are neutral at 50; B&W films
 remain monochrome. Highlight Rolloff compresses bright tones above 0 but cannot restore
 clipped highlights. The full-resolution choice applies globally.
+Grain combines fine deterministic noise with softly clustered texture, follows a
+resolution-aware profile size, and is reduced toward deep shadows and bright highlights.
 
 Each film supplies initial slider values. Increasing a film's `profileRevision` resets
 that film's saved sliders to its new defaults, leaving other films unchanged.
