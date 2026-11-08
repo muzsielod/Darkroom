@@ -12,6 +12,13 @@ onto the list, or use **Add photos**. Choose a film for each row, or select a
 film and click **Apply to all**. Choose an existing output folder and click
 **Develop**. Existing output names are preserved by adding a number.
 
+The executable and window use the Darkroom camera icon. To create a shortcut
+with that icon, run **Create desktop shortcut.cmd** in the extracted Darkroom
+folder, then right-click the shortcut to pin it to Start or the taskbar. If you
+previously pinned an older copy, unpin it and pin the new shortcut instead.
+Windows may cache an older icon; signing out and back in can refresh it. Keep
+the extracted app folder in place so the shortcut continues to work.
+
 Select one or more photos using the same film and click **Film settings** to
 adjust highlight tone, shadow tone, grain, detail, halation, contrast, saturation
 and highlight rolloff. The dialog starts with the first selected photo's settings

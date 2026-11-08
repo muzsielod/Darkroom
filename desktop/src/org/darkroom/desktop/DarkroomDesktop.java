@@ -61,7 +61,7 @@ public final class DarkroomDesktop extends JFrame {
             if (icon == null) throw new IOException("Application icon is missing");
             java.awt.image.BufferedImage image = ImageIO.read(icon);
             if (image == null) throw new IOException("Application icon is invalid");
-            setIconImage(image);
+            setIconImages(CameraIcon.windowIcons(image));
         }
         String defaultDecoder = Paths.get(System.getProperty("darkroom.appdir", System.getProperty("user.dir")), "dcraw.exe").toString();
         decoder = Paths.get(prefs.get("decoder", defaultDecoder));

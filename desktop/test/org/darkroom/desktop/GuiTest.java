@@ -47,7 +47,10 @@ public class GuiTest {
             SwingUtilities.invokeAndWait(() -> {
                 try {
                     DarkroomDesktop frame = new DarkroomDesktop(preferences);
-                    if (frame.getIconImages().isEmpty()) throw new AssertionError("application window icon missing");
+                    if (frame.getIconImages().size() != 7) throw new AssertionError("application window icon sizes missing");
+                    if (frame.getIconImages().get(0).getWidth(null) != 16
+                            || frame.getIconImages().get(6).getWidth(null) != 256)
+                        throw new AssertionError("application window icon dimensions");
                     app[0] = frame;
                     Method add = frame.getClass().getDeclaredMethod("addFiles", java.util.List.class);
                     add.setAccessible(true);

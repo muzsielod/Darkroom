@@ -15,6 +15,23 @@ import javax.imageio.ImageIO;
 public final class CameraIcon {
     private static final int[] SIZES = {16, 24, 32, 48, 64, 128, 256};
 
+    static BufferedImage scaled(BufferedImage source, int size) {
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.drawImage(source, 0, 0, size, size, null);
+        } finally { g.dispose(); }
+        return image;
+    }
+
+    static java.util.List<java.awt.Image> windowIcons(BufferedImage source) {
+        java.util.List<java.awt.Image> images = new java.util.ArrayList<>();
+        for (int size : SIZES) images.add(scaled(source, size));
+        return images;
+    }
+
     private static void little16(DataOutputStream out, int value) throws IOException {
         out.writeByte(value); out.writeByte(value >>> 8);
     }
@@ -28,13 +45,7 @@ public final class CameraIcon {
         if (source == null || source.getWidth() != source.getHeight()) throw new IOException("Invalid square icon PNG");
         byte[][] frames = new byte[SIZES.length][];
         for (int i = 0; i < SIZES.length; i++) {
-            BufferedImage image = new BufferedImage(SIZES[i], SIZES[i], BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = image.createGraphics();
-            try {
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-                g.drawImage(source, 0, 0, SIZES[i], SIZES[i], null);
-            } finally { g.dispose(); }
+            BufferedImage image = scaled(source, SIZES[i]);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             if (!ImageIO.write(image, "png", bytes)) throw new IOException("PNG encoder unavailable");
             frames[i] = bytes.toByteArray();
