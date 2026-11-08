@@ -217,6 +217,17 @@ It checks for the setter but never calls it. This probe does not change settings
 simulate input, keep the screen on or prevent power saving; API presence and raw
 values do not establish which settings the camera accepts or whether they work.
 
+**Experimental wheel input** is a separate, attended test, not a keep-awake feature.
+After confirmation, Darkroom minimizes and attempts up to four synthetic right/left
+wheel pairs, beginning after 15 seconds and repeating every 30 seconds. Input is sent
+to the focused window and may change settings or trigger actions; opposite events do
+not necessarily cancel. The test stops on an error, after two minutes, or when Darkroom
+is reopened. An input already in flight may still complete. It holds no wake lock and
+does not develop photos. Android normally restricts injection into other applications
+to privileged signatures, so a normal installation may be denied. The result and
+errors are recorded in a separate `Darkroom/LOGS` file. An accepted event is not proof
+that Sony saw a physical wheel movement or reset its power-saving timer.
+
 ## Custom films
 
 Built-in profiles are in `app/src/main/assets/films`. To add a profile without
