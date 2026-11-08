@@ -63,6 +63,11 @@ public class Prefs {
     static boolean cameraLink(SharedPreferences p) { return p.getBoolean("cameraLink", true); }
     public static boolean dateImprint(Context c) { return dateImprint(sp(c)); }
     static boolean dateImprint(SharedPreferences p) { return p.getBoolean("dateImprint", false); }
+    public static boolean diagnosticLogging(Context c) { return sp(c).getBoolean("diagnosticLogging", false); }
+    public static void setDiagnosticLogging(Context c, boolean enabled) {
+        if (!sp(c).edit().putBoolean("diagnosticLogging", enabled).commit())
+            throw new IllegalStateException("Could not save diagnostic logging preference");
+    }
     public static void setDateImprint(Context c, boolean v) {
         if (!sp(c).edit().putBoolean("dateImprint", v).commit()) {
             throw new IllegalStateException("Could not save date imprint preference");

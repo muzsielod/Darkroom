@@ -98,13 +98,31 @@ public class MainActivity extends Activity {
                 .setMessage("Select existing JPEGs for a small test. Each will be developed twice, "
                     + "with and without CPU sleep prevention. Originals are not modified. "
                     + "A camera restart is possible. Stop if the camera becomes hot or unstable. "
-                    + "Logs and test JPEGs are saved in Darkroom/LOGS on the card.")
+                    + "Logs and test JPEGs are saved in Darkroom/LOGS on the card. "
+                    + "Selecting photos also enables watched-processing logs until disabled here.")
                 .setPositiveButton("Select photos", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
+                        try {
+                            Prefs.setDiagnosticLogging(MainActivity.this, true);
+                        } catch (IllegalStateException e) {
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostics unavailable")
+                                .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+                            return;
+                        }
                         diagnosticSelection = true;
                         selected.clear();
                         dir = root;
                         showBrowse(0);
+                    }
+                }).setNeutralButton("Disable logs", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        try {
+                            Prefs.setDiagnosticLogging(MainActivity.this, false);
+                            Toast.makeText(MainActivity.this, "Watched-processing logs disabled", Toast.LENGTH_LONG).show();
+                        } catch (IllegalStateException e) {
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostics unavailable")
+                                .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+                        }
                     }
                 }).setNegativeButton("Cancel", null).show();
         }

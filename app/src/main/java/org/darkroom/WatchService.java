@@ -66,6 +66,7 @@ public class WatchService extends Service {
     private volatile boolean stop;
     private Thread worker;
     private PendingPhotos journal;
+    private volatile DiagnosticLog watchLog;
 
     private final Runnable poll = new Runnable() {
         public void run() {
@@ -87,6 +88,20 @@ public class WatchService extends Service {
             status = "Safety stop: no photos will be developed. Review and acknowledge the interruption.";
             return START_NOT_STICKY;
         }
+        if (Prefs.diagnosticLogging(this)) {
+            try {
+                watchLog = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
+                info = "Diagnostic log: " + watchLog.file().getAbsolutePath();
+                if (!trace("WATCH START wake=partial-enabled; " + memorySnapshot() + "; " + batterySnapshot()))
+                    return START_NOT_STICKY;
+            } catch (IOException e) {
+                lastError = "Cannot create diagnostic log: " + e.getMessage();
+                Log.e("Darkroom", lastError, e);
+                stop = true;
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+        }
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:watch-processing");
         wakeLock.setReferenceCounted(false);
@@ -103,6 +118,7 @@ public class WatchService extends Service {
             return START_NOT_STICKY;
         }
         scan(true); // everything already on the card is ignored
+        if (stop) return START_NOT_STICKY;
         h.postDelayed(poll, POLL_MS);
         worker = new Thread(new Runnable() { public void run() { work(); } });
         worker.start();
@@ -150,6 +166,8 @@ public class WatchService extends Service {
                             journal.add(path);
                             pending.add(path);
                             pendingCount = pending.size();
+                            if (!trace("DETECTED " + path + " bytes=" + f.length()
+                                    + " pending=" + pendingCount)) return;
                         } catch (RuntimeException e) {
                             Log.e("Darkroom", "Cannot save pending photo " + path, e);
                             lastError = "Cannot save pending photo " + f.getName() + ": " + e.getMessage();
@@ -207,6 +225,8 @@ public class WatchService extends Service {
         try {
             while (!stop) {
                 final File f = queue.take();
+                if (watchLog != null && !trace("QUEUED " + f.getAbsolutePath() + " bytes=" + f.length()
+                        + " pending=" + pendingCount + "; " + memorySnapshot())) break;
                 long wait = nextPhotoAt - SystemClock.elapsedRealtime();
                 if (wait > 0) {
                     status = "Pausing before " + f.getName();
@@ -217,6 +237,13 @@ public class WatchService extends Service {
                 try {
                     final FilmStock jobStock = Prefs.stock(this);
                     final DevelopSettings jobSettings = Prefs.settings(this, jobStock);
+                    if (watchLog != null && !trace("SETTINGS film=" + jobStock.id
+                            + " resolution=" + (Prefs.fullRes(this) ? "full" : "half")
+                            + " contrast=" + jobSettings.contrast + " saturation=" + jobSettings.saturation
+                            + " detail=" + jobSettings.detail + " grain=" + jobSettings.grain
+                            + " halation=" + jobSettings.halation + " highlightTone=" + jobSettings.highlightTone
+                            + " shadowTone=" + jobSettings.shadowTone + " highlightRolloff=" + jobSettings.highlightRolloff
+                            + " imprint=" + Prefs.dateImprint(this))) break;
                     for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
                         long remaining;
                         while ((remaining = quiet.remaining(SystemClock.elapsedRealtime())) > 0) {
@@ -233,6 +260,9 @@ public class WatchService extends Service {
                                 if (stop || quiet.interrupted(generation)) throw new InterruptedException("Capture detected");
                                 output = Pipeline.unusedOutputFor(f);
                                 final String attemptDetails = recordAttempt(f, jobStock);
+                                if (watchLog != null && !trace("BEGIN " + attemptDetails + " attempt=" + attempt
+                                        + " output=" + output.getAbsolutePath() + "; " + memorySnapshot()))
+                                    throw new InterruptedException("Diagnostic log failed");
                                 Pipeline.process(this, f, output, getExternalCacheDir(),
                                     jobStock, jobSettings,
                                     new Pipeline.Progress() {
@@ -244,6 +274,9 @@ public class WatchService extends Service {
                                             if (milestone != lastMilestone) {
                                                 lastMilestone = milestone;
                                                 updateAttempt(attemptDetails, stage, pct);
+                                                if (watchLog != null)
+                                                    trace("STAGE " + attemptDetails + " " + stage + " " + pct
+                                                        + "%; " + memorySnapshot() + "; " + batterySnapshot());
                                             }
                                         }
                                         public boolean isCancelled() {
@@ -260,15 +293,23 @@ public class WatchService extends Service {
                             }
                             done++;
                             last = output.getName();
+                            if (watchLog != null)
+                                trace("SUCCESS " + f.getAbsolutePath() + " output=" + output.getAbsolutePath()
+                                    + " bytes=" + output.length() + " pending=" + pendingCount + "; " + memorySnapshot());
                             clearDiagnostic = true;
                             break;
                         } catch (InterruptedException e) {
+                            trace("INTERRUPTED " + f.getAbsolutePath() + " " + e.getMessage());
                             clearDiagnostic = true;
                             if (stop || Thread.currentThread().isInterrupted()) throw e;
                             percent = 0;
                             status = "Capture detected - waiting to restart " + f.getName();
                         } catch (IOException e) {
                             Log.w("Darkroom", "Attempt " + attempt + " failed for " + f.getName(), e);
+                            if (watchLog != null)
+                                trace("FAIL " + f.getAbsolutePath() + " attempt=" + attempt + " " + e.toString()
+                                    + "; " + memorySnapshot());
+                            if (stop) break;
                             if (e instanceof Pipeline.MemoryException) {
                                 updateFailure("Not enough memory during development");
                                 lastError = "Not enough memory; watching stopped for safety";
@@ -291,6 +332,8 @@ public class WatchService extends Service {
                     }
                 } catch (RuntimeException e) {
                     Log.e("Darkroom", "Failed to develop " + f.getName(), e);
+                    if (watchLog != null)
+                        trace("FAIL " + f.getAbsolutePath() + " " + e.toString() + "; " + memorySnapshot());
                     lastError = "Error on " + f.getName() + ": " + e.toString();
                     updateFailure("Unexpected application error: " + e.getClass().getSimpleName());
                     stop = true;
@@ -340,6 +383,22 @@ public class WatchService extends Service {
         return details;
     }
 
+    private boolean trace(String event) {
+        DiagnosticLog log = watchLog;
+        if (log == null) return true;
+        try {
+            log.write(event);
+            return true;
+        } catch (IOException e) {
+            Log.e("Darkroom", "Diagnostic log failed", e);
+            watchLog = null;
+            lastError = "Diagnostic log failed; watching stopped: " + e.getMessage();
+            stop = true;
+            stopSelf();
+            return false;
+        }
+    }
+
     private String memorySnapshot() {
         Runtime runtime = Runtime.getRuntime();
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
@@ -350,6 +409,13 @@ public class WatchService extends Service {
                 + " MiB; native allocated " + Debug.getNativeHeapAllocatedSize() / 1048576
                 + " MiB; system available " + memory.availMem / 1048576
                 + " MiB, low memory " + memory.lowMemory;
+    }
+
+    private String batterySnapshot() {
+        Intent battery = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return battery == null ? "battery unknown" :
+            "battery " + battery.getIntExtra("level", -1) + "/" + battery.getIntExtra("scale", -1)
+            + ", temp tenths C " + battery.getIntExtra("temperature", -1);
     }
 
     private boolean saveAttempt(String details) {
@@ -386,6 +452,7 @@ public class WatchService extends Service {
     }
 
     @Override public void onDestroy() {
+        trace("WATCH STOP requested pending=" + pendingCount);
         stop = true;
         running = false;
         recoveryBlocked = false;

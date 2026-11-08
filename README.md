@@ -171,6 +171,11 @@ The test uses the real JPEG pipeline and monitors camera storage, but it does no
 simulate the camera shutter or exercise the watched-photo queue. The no-wake-lock
 pass does not force the camera to sleep; it only removes Darkroom's CPU wake lock.
 The log can identify the last recorded stage, not by itself the cause of a reboot.
+Choosing **Select photos** also enables separate logs for real watched processing,
+including detections, attempts, milestones, errors and successful outputs. It remains
+enabled until **Disable logs** is chosen in the long-press menu; stop watching before
+changing this setting. Watched processing stops if its diagnostic log cannot be written.
+Logging adds storage writes and processing overhead.
 
 ## Custom films
 
