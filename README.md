@@ -156,17 +156,22 @@ process memory before another batch.
 
 The watcher holds a partial CPU wake lock even while idle or minimized. Stop watching
 or exit to release it and conserve battery. Manual development holds a wake lock for
-the batch. The screen may still turn off and camera power management may override it.
+the batch. The screen may still turn off and camera power management may override it;
+processing through camera power saving is not guaranteed. A longer camera power-save
+timeout can reduce interruptions, but does not guarantee uninterrupted processing.
 
 Each development attempt runs in a separate short-lived process. The app waits for
 its result and process exit before starting another photo, so Android can reclaim
-that process's memory. A worker interruption stops processing without marking the
-photo successful; watched photos remain in the journal and a partial output may
-remain. This behavior still requires physical-camera validation.
+that process's memory. Unexpected worker failure stops processing without marking
+the photo successful; watched photos remain in the journal and a partial output may
+remain. Capture-triggered cancellation instead waits for the camera to settle before
+restarting the attempt. Short camera tests have covered half- and full-resolution development and
+capture-triggered cancellation; longer batches, camera power saving and recovery
+from unexpected failures remain unverified.
 
 ### Diagnostic test
 
-On the home screen, hold Delete for about 1.3 seconds, choose **Select photos**, and
+On the home screen, hold Delete for about 1.3 seconds, choose **Choose test**, and
 choose **Develop photos** and select existing JPEGs. Stop watching first. The initial test develops each photo twice,
 once with a partial CPU wake lock and once without one. It uses the selected film,
 current settings and resolution. A 15-second pause separates attempts. After a successful
@@ -186,11 +191,11 @@ The test uses the real JPEG pipeline and monitors camera storage, but it does no
 simulate the camera shutter or exercise the watched-photo queue. The no-wake-lock
 pass does not force the camera to sleep; it only removes Darkroom's CPU wake lock.
 The log can identify the last recorded stage, not by itself the cause of a reboot.
-Choosing **Select photos** also enables separate logs for real watched processing,
+Selecting photos for a development or decoder test also enables separate logs for real watched processing,
 including detections, attempts, milestones, errors and successful outputs. It remains
 enabled until **Disable logs** is chosen in the long-press menu; stop watching before
 changing this setting. Watched processing stops if its diagnostic log cannot be written.
-Logging adds storage writes and processing overhead.
+Logging adds storage writes and processing overhead; disable it when it is not needed.
 Development-test logs include worker PID and native memory at milestones and an
 exit entry after worker death; other memory snapshots are from the main app process.
 
@@ -202,6 +207,12 @@ or native memory release. The precautionary memory limits also apply to this tes
 stop it with double-Delete and Exit. Keep the camera attended.
 The decoder-only test runs in the main app process; after it ends, power the camera
 off once writes have finished to reclaim any memory it retained.
+
+Choose **Power settings (read only)** to check for Sony's optional auto-power-off
+settings API and report its raw current and supported values to a separate log.
+It checks for the setter but never calls it. This probe does not change settings,
+simulate input, keep the screen on or prevent power saving; API presence and raw
+values do not establish which settings the camera accepts or whether they work.
 
 ## Custom films
 

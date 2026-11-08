@@ -31,6 +31,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -96,18 +97,20 @@ public class MainActivity extends Activity {
                 return;
             }
             new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic test")
-                .setMessage("Choose a development test or a decoder memory test using existing JPEGs. "
+                .setMessage("Choose a development test, decoder memory test or read-only power settings probe. "
                     + "The development test processes each photo twice, with and without CPU sleep prevention. Originals are not modified. "
                     + "A camera restart is possible. Stop if the camera becomes hot or unstable. "
                     + "Logs and test JPEGs are saved in Darkroom/LOGS on the card. "
                     + "Selecting photos also enables watched-processing logs until disabled here.")
-                .setPositiveButton("Select photos", new DialogInterface.OnClickListener() {
+                .setPositiveButton("Choose test", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         new AlertDialog.Builder(MainActivity.this).setTitle("Choose test")
-                            .setItems(new String[] { "Develop photos", "Decoder memory (one photo)" },
+                            .setItems(new String[] { "Develop photos", "Decoder memory (one photo)",
+                                    "Power settings (read only)" },
                                 new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface dialog, int choice) {
-                                        beginDiagnosticSelection(choice == 1);
+                                        if (choice == 2) showPowerSettingsDiagnostic();
+                                        else beginDiagnosticSelection(choice == 1);
                                     }
                                 }).setNegativeButton("Cancel", null).show();
                     }
@@ -124,6 +127,22 @@ public class MainActivity extends Activity {
                 }).setNegativeButton("Cancel", null).show();
         }
     };
+    private void showPowerSettingsDiagnostic() {
+        String report = PowerSettingsDiagnostic.run();
+        String location;
+        try {
+            DiagnosticLog log = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
+            for (String line : report.split("\n")) log.write("POWER " + line);
+            location = "Log: " + log.file().getAbsolutePath();
+        } catch (IOException e) {
+            location = "Could not save diagnostic log: " + e.getMessage();
+        } catch (SecurityException e) {
+            location = "Could not save diagnostic log: " + e;
+        }
+        new AlertDialog.Builder(this).setTitle("Power settings (read only)")
+            .setMessage(report + "\n\n" + location).setPositiveButton("OK", null).show();
+    }
+
     private void beginDiagnosticSelection(boolean decoderOnly) {
         try {
             Prefs.setDiagnosticLogging(this, true);
