@@ -5,6 +5,7 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.BitmapRegionDecoder;
 import android.os.Debug;
 import android.os.Environment;
 import android.os.Handler;
@@ -30,6 +31,7 @@ final class DiagnosticQueue extends Thread {
     private final FilmStock stock;
     private final DevelopSettings settings;
     private final boolean repeat;
+    private final boolean decoderOnly;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled;
     private Listener listener;
@@ -38,20 +40,22 @@ final class DiagnosticQueue extends Thread {
     private boolean finished, finishedCancelled;
 
     DiagnosticQueue(Context context, List<File> files, FilmStock stock, DevelopSettings settings,
-            boolean repeat, Listener listener) {
+            boolean repeat, boolean decoderOnly, Listener listener) {
         this.context = context.getApplicationContext();
         this.files = new ArrayList<File>(files);
         this.stock = stock;
         this.settings = settings;
         this.repeat = repeat;
+        this.decoderOnly = decoderOnly;
         this.listener = listener;
-        total = files.size() * 2;
+        total = decoderOnly ? 3 : files.size() * 2;
     }
 
     void cancelTest() { cancelled = true; interrupt(); }
     List<File> files() { return new ArrayList<File>(files); }
     FilmStock stock() { return stock; }
     DevelopSettings settings() { return settings; }
+    boolean decoderOnly() { return decoderOnly; }
 
     void setListener(Listener l) {
         listener = l;
@@ -81,18 +85,24 @@ final class DiagnosticQueue extends Thread {
             File dir = new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS");
             log = new DiagnosticLog(dir);
             logPath = log.file().getAbsolutePath();
-            log.write("START mode=" + (repeat ? "repeat" : "initial") + " photos=" + files.size()
+            log.write("START mode=" + (decoderOnly ? "decoder-only" : (repeat ? "repeat" : "initial")) + " photos=" + files.size()
                 + " film=" + stock.id + " resolution=" + (Prefs.fullRes(context) ? "full" : "half")
-                + " imprint=" + Prefs.dateImprint(context) + " wake_modes=held,not-held");
+                + " imprint=" + Prefs.dateImprint(context)
+                + " wake_modes=" + (decoderOnly ? "held" : "held,not-held"));
             log.write("SETTINGS contrast=" + settings.contrast + " saturation=" + settings.saturation
                 + " detail=" + settings.detail + " grain=" + settings.grain + " halation=" + settings.halation
                 + " highlightTone=" + settings.highlightTone + " shadowTone=" + settings.shadowTone
                 + " highlightRolloff=" + settings.highlightRolloff);
-            log.write("NOTE No shutter or hardware restart is simulated. Output is retained in LOGS.");
+            log.write(decoderOnly ? "NOTE Decoder-only test; no JPEG output is created."
+                : "NOTE No shutter or hardware restart is simulated. Output is retained in LOGS.");
             monitor = new ManualCaptureMonitor();
             monitor.start();
             final ManualCaptureMonitor capture = monitor;
             final DiagnosticLog record = log;
+            if (decoderOnly) {
+                testDecoder(files.get(0), capture, record);
+                log.write("COMPLETE decoder-only test completed");
+            } else {
             int round = 0;
             do {
                 round++;
@@ -110,8 +120,9 @@ final class DiagnosticQueue extends Thread {
                         final long generation = capture.readyGeneration();
                         if (generation < 0) { i--; continue; }
                         final File input = files.get(i);
-                        final File output = unusedOutput(dir);
                         final int current = mode * files.size() + i + 1;
+                        MemoryGuard.check(context, input);
+                        final File output = unusedOutput(dir);
                         final String run = "round=" + round + " item=" + current + "/" + total
                             + " wake=" + (held ? "held" : "not-held")
                             + " input=" + input.getAbsolutePath() + " bytes=" + input.length()
@@ -159,6 +170,7 @@ final class DiagnosticQueue extends Thread {
                 }
             } while (repeat && !cancelled);
             log.write("COMPLETE initial test completed");
+            }
         } catch (InterruptedException e) {
             if (!cancelled) failure = "Interrupted by camera activity or sleep: " + e.getMessage();
             if (log != null) try { log.write((cancelled ? "STOPPED " : "FAIL ") + e.toString()); }
@@ -185,6 +197,48 @@ final class DiagnosticQueue extends Thread {
             error = result; finishedCancelled = wasCancelled; finished = true;
             if (listener != null) listener.onFinished(wasCancelled, result, logPath, repeat);
         } });
+    }
+
+    private void testDecoder(File input, ManualCaptureMonitor capture, DiagnosticLog log)
+            throws IOException, InterruptedException {
+        PowerManager manager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        PowerManager.WakeLock lock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:decoder-test");
+        lock.acquire();
+        try {
+            for (int i = 1; i <= 3; i++) {
+                if (cancelled) throw new InterruptedException("Cancelled");
+                long remaining;
+                while ((remaining = capture.remaining()) > 0) {
+                    if (cancelled) throw new InterruptedException("Cancelled");
+                    Thread.sleep(Math.min(remaining, 1000));
+                }
+                long generation = capture.readyGeneration();
+                if (generation < 0) { i--; continue; }
+                progress(i, "Testing decoder", 0);
+                synchronized (Pipeline.class) {
+                    if (capture.interrupted(generation)) throw new InterruptedException("Camera activity");
+                    MemoryGuard.check(context, input);
+                    log.write("DECODER iteration=" + i + " input=" + input.getAbsolutePath()
+                        + " bytes=" + input.length() + " before_open; " + memory());
+                    BitmapRegionDecoder decoder = BitmapRegionDecoder.newInstance(input.getAbsolutePath(), false);
+                    if (decoder == null) throw new IOException("Unable to create JPEG decoder");
+                    try {
+                        log.write("DECODER iteration=" + i + " after_open width=" + decoder.getWidth()
+                            + " height=" + decoder.getHeight() + "; " + memory());
+                    } finally {
+                        decoder.recycle();
+                    }
+                    log.write("DECODER iteration=" + i + " after_recycle; " + memory());
+                }
+                if (cancelled || capture.interrupted(generation)) throw new InterruptedException("Cancelled or camera activity");
+                System.gc();
+                Thread.sleep(2000);
+                log.write("DECODER iteration=" + i + " after_gc_request; " + memory());
+                progress(i, "Decoder test", 100);
+            }
+        } finally {
+            if (lock.isHeld()) lock.release();
+        }
     }
 
     private String memory() {

@@ -145,6 +145,15 @@ the same quiet period, but do not add new photos to the selected batch. Manual
 batches survive activity recreation while the process remains alive; unlike watched
 jobs, they are not journaled for recovery after process or camera shutdown.
 
+Before each development attempt, Darkroom checks native allocation, available system
+memory and input size. It stops conservatively if projected native allocation reaches
+48 MiB, available memory would fall to 64 MiB after accounting for the input, or
+Android reports low memory. These experimental limits are estimates, not measured safe
+boundaries; they cannot prevent all interruptions. The watcher retains pending photos.
+The stop is reported on screen and in the Android log; watched diagnostic logs also
+record it when enabled. Once writes have finished, powering the camera off may reclaim
+process memory before another batch.
+
 The watcher holds a partial CPU wake lock even while idle or minimized. Stop watching
 or exit to release it and conserve battery. Manual development holds a wake lock for
 the batch. The screen may still turn off and camera power management may override it.
@@ -152,7 +161,7 @@ the batch. The screen may still turn off and camera power management may overrid
 ### Diagnostic test
 
 On the home screen, hold Delete for about 1.3 seconds, choose **Select photos**, and
-select existing JPEGs. Stop watching first. The initial test develops each photo twice,
+choose **Develop photos** and select existing JPEGs. Stop watching first. The initial test develops each photo twice,
 once with a partial CPU wake lock and once without one. It uses the selected film,
 current settings and resolution. A 15-second pause separates attempts. After a successful
 initial test, repeated testing can be started explicitly; double-press Delete and choose
@@ -176,6 +185,13 @@ including detections, attempts, milestones, errors and successful outputs. It re
 enabled until **Disable logs** is chosen in the long-press menu; stop watching before
 changing this setting. Watched processing stops if its diagnostic log cannot be written.
 Logging adds storage writes and processing overhead.
+
+For a focused memory test, choose **Decoder memory (one photo)** instead, then select
+exactly one existing JPEG. The test opens and recycles its region decoder three times,
+logging memory before and after each operation and after requesting garbage collection.
+It does not develop or alter the photo. The request does not guarantee garbage collection
+or native memory release. The precautionary memory limits also apply to this test;
+stop it with double-Delete and Exit. Keep the camera attended.
 
 ## Custom films
 

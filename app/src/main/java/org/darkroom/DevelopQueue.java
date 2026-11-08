@@ -99,6 +99,7 @@ public class DevelopQueue extends Thread {
                                 if (cancelled || capture.interrupted(generation)) {
                                     throw new InterruptedException("Processing paused");
                                 }
+                                MemoryGuard.check(context, f);
                                 Pipeline.process(context, f, Pipeline.unusedOutputFor(f), scratchDir, stock, settings,
                                     new Pipeline.Progress() {
                                     public void onStage(final String stage, final int pct) {
@@ -117,7 +118,10 @@ public class DevelopQueue extends Thread {
                     failures++;
                     lastError = f.getName() + ": " + e.getMessage();
                     reportProgress(idx, n, f.getName(), "Error: " + e.getMessage(), 0);
-                    if (e instanceof Pipeline.MemoryException) break;
+                    if (e instanceof Pipeline.MemoryException || e instanceof MemoryGuard.LimitException) {
+                        Log.w("Darkroom", "Manual processing stopped: " + e.getMessage());
+                        break;
+                    }
                 }
             }
         } catch (InterruptedException e) { cancelled = true; }

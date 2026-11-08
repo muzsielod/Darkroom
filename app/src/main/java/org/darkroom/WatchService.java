@@ -258,6 +258,7 @@ public class WatchService extends Service {
                             File output;
                             synchronized (Pipeline.class) {
                                 if (stop || quiet.interrupted(generation)) throw new InterruptedException("Capture detected");
+                                MemoryGuard.check(this, f);
                                 output = Pipeline.unusedOutputFor(f);
                                 final String attemptDetails = recordAttempt(f, jobStock);
                                 if (watchLog != null && !trace("BEGIN " + attemptDetails + " attempt=" + attempt
@@ -310,9 +311,11 @@ public class WatchService extends Service {
                                 trace("FAIL " + f.getAbsolutePath() + " attempt=" + attempt + " " + e.toString()
                                     + "; " + memorySnapshot());
                             if (stop) break;
-                            if (e instanceof Pipeline.MemoryException) {
-                                updateFailure("Not enough memory during development");
-                                lastError = "Not enough memory; watching stopped for safety";
+                            if (e instanceof Pipeline.MemoryException || e instanceof MemoryGuard.LimitException) {
+                                if (e instanceof MemoryGuard.LimitException) clearDiagnostic = true;
+                                else updateFailure("Not enough memory during development");
+                                lastError = e instanceof MemoryGuard.LimitException
+                                    ? e.getMessage() : "Not enough memory; watching stopped for safety";
                                 stop = true;
                                 stopSelf();
                                 break;

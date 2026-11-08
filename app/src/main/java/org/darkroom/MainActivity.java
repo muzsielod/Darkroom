@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
     private static DevelopQueue queue;
     private static DiagnosticQueue diagnosticQueue;
     private boolean diagnosticSelection;
+    private boolean decoderSelection;
     private boolean homeDeleteDown, homeDeleteLong;
     private AlertDialog activeDialog;
     private boolean editing; // a settings slider has been "entered" so left/right/wheel change its value
@@ -95,24 +96,20 @@ public class MainActivity extends Activity {
                 return;
             }
             new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic test")
-                .setMessage("Select existing JPEGs for a small test. Each will be developed twice, "
-                    + "with and without CPU sleep prevention. Originals are not modified. "
+                .setMessage("Choose a development test or a decoder memory test using existing JPEGs. "
+                    + "The development test processes each photo twice, with and without CPU sleep prevention. Originals are not modified. "
                     + "A camera restart is possible. Stop if the camera becomes hot or unstable. "
                     + "Logs and test JPEGs are saved in Darkroom/LOGS on the card. "
                     + "Selecting photos also enables watched-processing logs until disabled here.")
                 .setPositiveButton("Select photos", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
-                        try {
-                            Prefs.setDiagnosticLogging(MainActivity.this, true);
-                        } catch (IllegalStateException e) {
-                            new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostics unavailable")
-                                .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
-                            return;
-                        }
-                        diagnosticSelection = true;
-                        selected.clear();
-                        dir = root;
-                        showBrowse(0);
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Choose test")
+                            .setItems(new String[] { "Develop photos", "Decoder memory (one photo)" },
+                                new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface dialog, int choice) {
+                                        beginDiagnosticSelection(choice == 1);
+                                    }
+                                }).setNegativeButton("Cancel", null).show();
                     }
                 }).setNeutralButton("Disable logs", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -127,6 +124,21 @@ public class MainActivity extends Activity {
                 }).setNegativeButton("Cancel", null).show();
         }
     };
+    private void beginDiagnosticSelection(boolean decoderOnly) {
+        try {
+            Prefs.setDiagnosticLogging(this, true);
+        } catch (IllegalStateException e) {
+            new AlertDialog.Builder(this).setTitle("Diagnostics unavailable")
+                .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+            return;
+        }
+        diagnosticSelection = true;
+        decoderSelection = decoderOnly;
+        selected.clear();
+        dir = root;
+        showBrowse(0);
+    }
+
     private final DiagnosticQueue.Listener diagnosticListener = new DiagnosticQueue.Listener() {
         public void onProgress(int i, int n, String stage, int pct) {
             manualIndex = i; manualTotal = n; manualPercent = pct;
@@ -147,6 +159,9 @@ public class MainActivity extends Activity {
             if (error.length() > 0) {
                 activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic stopped")
                     .setMessage(error + "\n\n" + location).setPositiveButton("OK", null).show();
+            } else if (completed != null && completed.decoderOnly() && !cancelled) {
+                activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Decoder test completed")
+                    .setMessage(location).setPositiveButton("OK", null).show();
             } else if (cancelled || repeat) {
                 activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic stopped")
                     .setMessage(location).setPositiveButton("OK", null).show();
@@ -871,9 +886,11 @@ public class MainActivity extends Activity {
         next.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
+                else if (diagnosticSelection && decoderSelection && selected.size() != 1)
+                    Toast.makeText(MainActivity.this, "Select exactly one photo for the decoder test", Toast.LENGTH_LONG).show();
                 else if (diagnosticSelection) {
                     if (!showInterruptionIfPresent())
-                        startDiagnostic(new ArrayList<File>(selected), stock, settings, false);
+                        startDiagnostic(new ArrayList<File>(selected), stock, settings, false, decoderSelection);
                 } else showProgress();
             }
         });
@@ -940,10 +957,15 @@ public class MainActivity extends Activity {
 
     private void startDiagnostic(List<File> files, FilmStock selectedStock,
             DevelopSettings selectedSettings, boolean repeat) {
+        startDiagnostic(files, selectedStock, selectedSettings, repeat, false);
+    }
+
+    private void startDiagnostic(List<File> files, FilmStock selectedStock,
+            DevelopSettings selectedSettings, boolean repeat, boolean decoderOnly) {
         manualIndex = 0;
-        manualTotal = files.size() * 2;
+        manualTotal = decoderOnly ? 3 : files.size() * 2;
         manualPercent = 0;
-        diagnosticQueue = new DiagnosticQueue(this, files, selectedStock, selectedSettings, repeat, diagnosticListener);
+        diagnosticQueue = new DiagnosticQueue(this, files, selectedStock, selectedSettings, repeat, decoderOnly, diagnosticListener);
         showBusy();
         diagnosticQueue.start();
     }
