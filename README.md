@@ -149,6 +149,29 @@ The watcher holds a partial CPU wake lock even while idle or minimized. Stop wat
 or exit to release it and conserve battery. Manual development holds a wake lock for
 the batch. The screen may still turn off and camera power management may override it.
 
+### Diagnostic test
+
+On the home screen, hold Delete for about 1.3 seconds, choose **Select photos**, and
+select existing JPEGs. Stop watching first. The initial test develops each photo twice,
+once with a partial CPU wake lock and once without one. It uses the selected film,
+current settings and resolution. A 15-second pause separates attempts. After a successful
+initial test, repeated testing can be started explicitly; double-press Delete and choose
+Exit to stop it. Do not leave a stress test unattended. Stop if the camera becomes hot
+or unstable, and keep copies of important photos.
+
+Logs and separate test JPEGs are retained in `Darkroom/LOGS` on the external-storage
+root. Files use short 8.3 names. Each log records the selected source paths, settings,
+milestones, approximate memory and available battery information; check its contents
+before sharing it. A sudden interruption can leave a log without a final completion
+or failure entry and may leave an incomplete test JPEG. A JPEG end marker alone does
+not prove the file is undamaged. Test output consumes card space; the test stops if
+less than 100 MiB is available.
+
+The test uses the real JPEG pipeline and monitors camera storage, but it does not
+simulate the camera shutter or exercise the watched-photo queue. The no-wake-lock
+pass does not force the camera to sleep; it only removes Darkroom's CPU wake lock.
+The log can identify the last recorded stage, not by itself the cause of a reboot.
+
 ## Custom films
 
 Built-in profiles are in `app/src/main/assets/films`. To add a profile without

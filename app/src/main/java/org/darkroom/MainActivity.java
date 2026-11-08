@@ -71,6 +71,9 @@ public class MainActivity extends Activity {
     private FilmStock stock;
     private DevelopSettings settings;
     private static DevelopQueue queue;
+    private static DiagnosticQueue diagnosticQueue;
+    private boolean diagnosticSelection;
+    private boolean homeDeleteDown, homeDeleteLong;
     private AlertDialog activeDialog;
     private boolean editing; // a settings slider has been "entered" so left/right/wheel change its value
     private List<File> browseEntries = new ArrayList<File>();
@@ -81,6 +84,67 @@ public class MainActivity extends Activity {
     private boolean deletePending;
     private boolean exitDialogShown;
     private AlertDialog busyExitDialog;
+    private final Runnable homeDeleteLongPress = new Runnable() {
+        public void run() {
+            if (!homeDeleteDown || screen != HOME || isBusy()) return;
+            homeDeleteLong = true;
+            if (WatchService.running) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic test")
+                    .setMessage("Stop watching before starting the diagnostic test.")
+                    .setPositiveButton("OK", null).show();
+                return;
+            }
+            new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic test")
+                .setMessage("Select existing JPEGs for a small test. Each will be developed twice, "
+                    + "with and without CPU sleep prevention. Originals are not modified. "
+                    + "A camera restart is possible. Stop if the camera becomes hot or unstable. "
+                    + "Logs and test JPEGs are saved in Darkroom/LOGS on the card.")
+                .setPositiveButton("Select photos", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        diagnosticSelection = true;
+                        selected.clear();
+                        dir = root;
+                        showBrowse(0);
+                    }
+                }).setNegativeButton("Cancel", null).show();
+        }
+    };
+    private final DiagnosticQueue.Listener diagnosticListener = new DiagnosticQueue.Listener() {
+        public void onProgress(int i, int n, String stage, int pct) {
+            manualIndex = i; manualTotal = n; manualPercent = pct;
+            if (screen == BUSY) {
+                updateBusy();
+                ((TextView) findViewById(R.id.busy_status)).setText("Diagnostic: " + stage);
+            }
+        }
+        public void onFinished(boolean cancelled, String error, String logPath, boolean repeat) {
+            final DiagnosticQueue completed = diagnosticQueue;
+            diagnosticQueue = null;
+            diagnosticSelection = false;
+            selected.clear();
+            if (isFinishing()) return;
+            clearBusyExit();
+            showHome();
+            String location = logPath.length() == 0 ? "No log could be created." : "Log: " + logPath;
+            if (error.length() > 0) {
+                activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic stopped")
+                    .setMessage(error + "\n\n" + location).setPositiveButton("OK", null).show();
+            } else if (cancelled || repeat) {
+                activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic stopped")
+                    .setMessage(location).setPositiveButton("OK", null).show();
+            } else {
+                activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Initial test completed")
+                    .setMessage(location + "\n\nStart repeated testing? It will continue until stopped "
+                        + "and can fill the card. Double-press Delete and choose Exit to stop.")
+                    .setPositiveButton("Start repeat", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            if (completed != null && !isBusy() && !WatchService.running)
+                                startDiagnostic(completed.files(), completed.stock(), completed.settings(), true);
+                        }
+                    }).setNegativeButton("Done", null).show();
+            }
+        }
+    };
     private final DevelopQueue.Listener manualListener = new DevelopQueue.Listener() {
         public void onProgress(int i, int n, String name, String st, int pct) {
             manualIndex = i + 1;
@@ -135,6 +199,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (queue != null) queue.clearListener(manualListener);
+        if (diagnosticQueue != null) diagnosticQueue.clearListener(diagnosticListener);
         ui.removeCallbacks(refresh);
         ui.removeCallbacks(minimizeAfterDelete);
         super.onDestroy();
@@ -143,14 +208,18 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (queue != null) queue.setListener(manualListener);
+        if (diagnosticQueue != null) diagnosticQueue.setListener(diagnosticListener);
         ui.removeCallbacks(refresh);
         ui.post(refresh);
     }
 
     @Override protected void onPause() {
         if (queue != null) queue.clearListener(manualListener);
+        if (diagnosticQueue != null) diagnosticQueue.clearListener(diagnosticListener);
         ui.removeCallbacks(refresh);
         ui.removeCallbacks(minimizeAfterDelete);
+        ui.removeCallbacks(homeDeleteLongPress);
+        homeDeleteDown = false;
         deletePending = false;
         super.onPause();
     }
@@ -273,7 +342,7 @@ public class MainActivity extends Activity {
             case WATCH: showHome(); break;
             case BROWSE:
                 if (!dir.equals(root) && dir.getParentFile() != null) { dir = dir.getParentFile(); showBrowse(0); }
-                else showHome();
+                else { diagnosticSelection = false; showHome(); }
                 break;
         }
     }
@@ -547,6 +616,18 @@ public class MainActivity extends Activity {
         }
         int key = effectiveKey(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (screen == HOME && isBackKey(key)) {
+            if (down && event.getRepeatCount() == 0) {
+                homeDeleteDown = true;
+                homeDeleteLong = false;
+                ui.postDelayed(homeDeleteLongPress, 1300);
+            } else if (event.getAction() == KeyEvent.ACTION_UP && homeDeleteDown) {
+                homeDeleteDown = false;
+                ui.removeCallbacks(homeDeleteLongPress);
+                if (!homeDeleteLong) goBack();
+            }
+            return true;
+        }
         if (isBackKey(key)) {
             if (down && event.getRepeatCount() == 0) goBack();
             return true;
@@ -579,7 +660,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean isBusy() {
-        return queue != null || (WatchService.running && WatchService.busy);
+        return queue != null || diagnosticQueue != null || (WatchService.running && WatchService.busy);
     }
 
     private void showBusy() {
@@ -594,10 +675,11 @@ public class MainActivity extends Activity {
 
     private void updateBusy() {
         if (screen != BUSY) return;
-        int index = queue != null ? manualIndex : WatchService.busyIndex;
-        int total = queue != null ? manualTotal : WatchService.busyTotal;
-        int percent = queue != null ? manualPercent : WatchService.percent;
-        ((TextView) findViewById(R.id.busy_status)).setText(queue != null ? "" : WatchService.status);
+        boolean manual = queue != null || diagnosticQueue != null;
+        int index = manual ? manualIndex : WatchService.busyIndex;
+        int total = manual ? manualTotal : WatchService.busyTotal;
+        int percent = manual ? manualPercent : WatchService.percent;
+        ((TextView) findViewById(R.id.busy_status)).setText(diagnosticQueue != null ? "Diagnostic test" : (manual ? "" : WatchService.status));
         ((TextView) findViewById(R.id.busy_count)).setText(index + "/" + total);
         ((TextView) findViewById(R.id.busy_percent)).setText(percent + "%");
         ((ProgressBar) findViewById(R.id.busy_bar)).setProgress(percent);
@@ -619,6 +701,7 @@ public class MainActivity extends Activity {
                 public void onClick(DialogInterface d, int which) {
                     if (!isBusy()) return;
                     if (queue != null) queue.cancel();
+                    if (diagnosticQueue != null) diagnosticQueue.cancelTest();
                     stopService(new Intent(MainActivity.this, WatchService.class));
                     finish();
                 }
@@ -760,6 +843,7 @@ public class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> parent) {}
         });
         Button next = (Button) findViewById(R.id.next);
+        if (diagnosticSelection) next.setText("Test");
         Button back = (Button) findViewById(R.id.back);
         Button viewer = (Button) findViewById(R.id.view_photos);
         for (Button b : new Button[] { next, viewer, back }) {
@@ -769,7 +853,10 @@ public class MainActivity extends Activity {
         next.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
-                else showProgress();
+                else if (diagnosticSelection) {
+                    if (!showInterruptionIfPresent())
+                        startDiagnostic(new ArrayList<File>(selected), stock, settings, false);
+                } else showProgress();
             }
         });
         back.setOnClickListener(new View.OnClickListener() {
@@ -831,6 +918,16 @@ public class MainActivity extends Activity {
             stock, settings, manualListener);
         showBusy();
         queue.start();
+    }
+
+    private void startDiagnostic(List<File> files, FilmStock selectedStock,
+            DevelopSettings selectedSettings, boolean repeat) {
+        manualIndex = 0;
+        manualTotal = files.size() * 2;
+        manualPercent = 0;
+        diagnosticQueue = new DiagnosticQueue(this, files, selectedStock, selectedSettings, repeat, diagnosticListener);
+        showBusy();
+        diagnosticQueue.start();
     }
 
     private boolean showInterruptionIfPresent() {
