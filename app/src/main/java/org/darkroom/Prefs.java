@@ -12,8 +12,8 @@ public class Prefs {
 
     public static FilmStock stock(Context c) {
         String id = sp(c).getString("stock", "gold200");
-        for (FilmStock s : FilmStock.all(c)) if (s.id.equals(id)) return s;
-        return FilmStock.all(c).get(0);
+        for (FilmStock s : FilmCatalog.all(c)) if (s.id.equals(id)) return s;
+        return FilmCatalog.all(c).get(0);
     }
     public static void setStock(Context c, String id) { sp(c).edit().putString("stock", id).commit(); }
 
