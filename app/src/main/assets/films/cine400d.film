@@ -1,0 +1,20 @@
+# CineStill 400D inspired; provisional, not calibrated.
+name=400D
+description=Daylight colour, soft highlights and glow
+logo=4D
+accent=E7B75B
+contrast=1.02
+highlightRolloff=30
+black=0.025
+white=0.99
+sat=1.04
+gammaR=0.98
+gammaG=1.00
+gammaB=1.015
+shadowB=0.008
+highR=0.010
+highG=0.004
+highB=-0.004
+grain=0.40
+grainSize=1
+halation=0.55

@@ -45,13 +45,20 @@ public final class FilmCatalog {
             Log.e("Darkroom", "No film profiles could be loaded; using neutral fallback");
             films.add(new FilmStock("neutral", "Neutral", "No film look"));
         }
-        Collections.sort(films, new Comparator<FilmStock>() {
-            public int compare(FilmStock a, FilmStock b) {
-                return a.order != b.order ? (a.order < b.order ? -1 : 1) : a.name.compareTo(b.name);
-            }
-        });
+        sortByName(films);
         cache = films;
         return films;
+    }
+
+    static void sortByName(List<FilmStock> films) {
+        Collections.sort(films, new Comparator<FilmStock>() {
+            public int compare(FilmStock a, FilmStock b) {
+                int name = a.name.compareToIgnoreCase(b.name);
+                if (name != 0) return name;
+                name = a.name.compareTo(b.name);
+                return name != 0 ? name : a.id.compareTo(b.id);
+            }
+        });
     }
 
     private static void add(List<FilmStock> films, String file, InputStream in, boolean builtIn) {

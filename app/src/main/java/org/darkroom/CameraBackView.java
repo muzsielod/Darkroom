@@ -190,6 +190,11 @@ public class CameraBackView extends View {
         String name = st.name;
         float ts = labelH * 0.56f;
         p.setTextSize(ts); p.setTypeface(Typeface.MONOSPACE);
+        float maxLabelWidth = getWidth() - labelH * 1.2f - 8 * density;
+        if (p.measureText(name) > maxLabelWidth) {
+            ts *= maxLabelWidth / p.measureText(name);
+            p.setTextSize(ts);
+        }
         float lw = Math.max(cardW * 0.5f, p.measureText(name) + labelH * 1.2f);
         fill(0xFF141414); r.set(cx - lw / 2, labelTop, cx + lw / 2, labelTop + labelH); c.drawRoundRect(r, 2 * density, 2 * density, p);
         stroke(0xFF3C3C3C, Math.max(1f, density * 0.8f)); c.drawRoundRect(r, 2 * density, 2 * density, p);
@@ -197,7 +202,12 @@ public class CameraBackView extends View {
         textMid(c, name, cx + 1, ly + 1, ts, 0xFF000000, Typeface.MONOSPACE);
         textMid(c, name, cx, ly, ts, 0xFFF2F2F2, Typeface.MONOSPACE);
         // description
-        textMid(c, st.description, cx, descY, Math.max(10 * density, labelH * 0.42f), 0xFF9A9A9A, Typeface.SANS_SERIF);
+        float ds = Math.max(10 * density, labelH * 0.42f);
+        p.setTextSize(ds); p.setTypeface(Typeface.SANS_SERIF);
+        float maxDescriptionWidth = getWidth() - 8 * density;
+        if (p.measureText(st.description) > maxDescriptionWidth)
+            ds *= maxDescriptionWidth / p.measureText(st.description);
+        textMid(c, st.description, cx, descY, ds, 0xFF9A9A9A, Typeface.SANS_SERIF);
         c.restore();
     }
 

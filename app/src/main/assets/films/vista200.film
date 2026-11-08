@@ -1,0 +1,22 @@
+# Agfa Vista 200 inspired; provisional, not calibrated.
+name=Vista 200
+description=Soft warm colour, moderate grain
+logo=V
+accent=D66B38
+contrast=1.03
+highlightRolloff=25
+black=0.025
+white=0.99
+sat=1.06
+gammaR=0.98
+gammaG=0.995
+gammaB=1.025
+shadowR=0.003
+shadowG=0.004
+shadowB=0.004
+highR=0.008
+highG=0.004
+highB=-0.004
+grain=0.40
+grainSize=1
+halation=0.22

@@ -1,0 +1,20 @@
+# Fujifilm Pro 400H inspired; provisional, not calibrated.
+name=Pro 400H
+description=Soft pastel colour and cool shadows
+logo=PH
+accent=7BAA91
+contrast=0.94
+highlightRolloff=32
+black=0.03
+white=0.985
+sat=0.94
+gammaR=1.005
+gammaG=0.985
+gammaB=1.00
+shadowG=0.008
+shadowB=0.010
+highR=0.005
+highG=0.006
+grain=0.30
+grainSize=1
+halation=0.15

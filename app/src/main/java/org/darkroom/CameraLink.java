@@ -37,7 +37,21 @@ final class CameraLink {
         new Mapping("cine800t", NEUTRAL, 4000),
         new Mapping("tmax400", MONO, 0),
         new Mapping("hp5plus400", MONO, 0),
-        new Mapping("ultramax400", STANDARD, 5500)
+        new Mapping("ultramax400", STANDARD, 5500),
+        new Mapping("apx100", MONO, 0),
+        new Mapping("vista200", NEUTRAL, 5600),
+        new Mapping("cine400d", NEUTRAL, 5600),
+        new Mapping("pro400h", PORTRAIT, 5500),
+        new Mapping("provia100f", STANDARD, 5500),
+        new Mapping("superia400", STANDARD, 5500),
+        new Mapping("velvia50", STANDARD, 5500),
+        new Mapping("fp4plus125", MONO, 0),
+        new Mapping("kodachrome64", STANDARD, 5500),
+        new Mapping("ektar100", STANDARD, 5500),
+        new Mapping("plusx125", MONO, 0),
+        new Mapping("trix400", MONO, 0),
+        new Mapping("vision250d", NEUTRAL, 5600),
+        new Mapping("lomo800", STANDARD, 5500)
     };
 
     private static Mapping mapping(String id) {

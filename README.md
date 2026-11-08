@@ -94,6 +94,10 @@ changing settings in the camera.
 | T-Max 400 | B&W | Auto |
 | HP5 Plus 400 | B&W | Auto |
 | UltraMax 400 | Standard | 5500 K |
+| APX 100, FP4 Plus 125, Plus-X 125, Tri-X 400 | B&W | Auto |
+| Vista 200, 400D, Vision3 250D | Neutral | 5600 K |
+| Pro 400H | Portrait | 5500 K |
+| Provia 100F, Superia X-TRA 400, Velvia 50, Kodachrome 64, Ektar 100, Lomography Color Negative 800 | Standard | 5500 K |
 
 These settings are subjective, uncalibrated starting points. Fixed white balance can
 produce strong casts under different lighting. The link clears Picture Effect and
@@ -150,10 +154,11 @@ the batch. The screen may still turn off and camera power management may overrid
 Built-in profiles are in `app/src/main/assets/films`. To add a profile without
 recompiling, place a lowercase `.film` properties file in `Darkroom/films` under the
 external-storage root. Its filename is its ID; an ID matching a built-in replaces it.
-The IDs are `gold200`, `colorplus200`, `portra400`, `cine800t`, `vista100`,
-`tmax400`, `hp5plus400` and `ultramax400`. Custom files and the `.film` extension have not been verified on the A7's
-card interface. Profiles are cached for the app process; restart it to reload changes.
-Invalid profiles are skipped and logged.
+Film names, including custom profiles, are sorted alphabetically without regard to
+case; the legacy `order` property does not change their display order. Built-in IDs
+are the filenames in the assets folder. Custom files and the `.film` extension
+have not been verified on the A7's card interface. Profiles are cached for the app
+process; restart it to reload changes. Invalid profiles are skipped and logged.
 
 ```properties
 name=My Film

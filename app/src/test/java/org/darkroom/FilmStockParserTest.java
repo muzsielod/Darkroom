@@ -27,7 +27,7 @@ public class FilmStockParserTest {
                 in.close();
             }
         }
-        assertEquals(8, count);
+        assertEquals(22, count);
     }
 
     @Test public void customProfileUsesSameParserAndLegacyDefaults() throws Exception {
@@ -67,6 +67,29 @@ public class FilmStockParserTest {
         assertNotEquals((color[0] >> 16) & 255, color[0] & 255);
     }
 
+    @Test public void additionalProfilesDevelopWithExpectedColorMode() throws Exception {
+        String[] ids = { "apx100", "vista200", "cine400d", "pro400h", "provia100f",
+            "superia400", "velvia50", "fp4plus125", "kodachrome64", "ektar100",
+            "plusx125", "trix400", "vision250d", "lomo800" };
+        java.util.Set<String> monochrome = new java.util.HashSet<String>(
+            java.util.Arrays.asList("apx100", "fp4plus125", "plusx125", "trix400"));
+        int[] source = new int[256];
+        java.util.Arrays.fill(source, 0xffc08040);
+        for (String id : ids) {
+            FilmStock stock = readBuiltIn(id);
+            assertEquals(id, monochrome.contains(id), stock.bw);
+            int[] output = develop(stock, source);
+            assertEquals(256, output.length);
+            for (int pixel : output) {
+                if (stock.bw) {
+                    assertEquals(id, (pixel >> 16) & 255, (pixel >> 8) & 255);
+                    assertEquals(id, (pixel >> 8) & 255, pixel & 255);
+                }
+            }
+            if (!stock.bw) assertNotEquals(id, (output[0] >> 16) & 255, output[0] & 255);
+        }
+    }
+
     @Test public void invalidProfileValuesAreRejected() throws Exception {
         for (String value : new String[] {
                 "profileRevision=0", "profileRevision=NaN", "highlightRolloff=101", "grain=invalid" }) {
@@ -77,6 +100,22 @@ public class FilmStockParserTest {
                 assertNotNull(expected.getMessage());
             }
         }
+    }
+
+    @Test public void catalogSortsAllFilmsByNameRatherThanProfileOrder() {
+        FilmStock zebra = new FilmStock("z", "zebra", "");
+        FilmStock apple = new FilmStock("a", "Apple", "");
+        FilmStock appleLower = new FilmStock("b", "apple", "");
+        zebra.order = 1;
+        apple.order = 100;
+        java.util.List<FilmStock> films = new java.util.ArrayList<FilmStock>();
+        films.add(zebra);
+        films.add(appleLower);
+        films.add(apple);
+        FilmCatalog.sortByName(films);
+        assertEquals("a", films.get(0).id);
+        assertEquals("b", films.get(1).id);
+        assertEquals("z", films.get(2).id);
     }
 
     private static FilmStock read(String text) throws Exception {
