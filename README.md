@@ -7,9 +7,9 @@ It preserves the original JPEG and writes a separate `DRKxxxxx.JPG` alongside it
 Shoot RAW+JPEG to retain the camera RAW as well: Darkroom does **not** decode or
 modify RAW files.
 
-The app is experimental. A Sony A7 has previously restarted during repeated
-processing; the cause is unknown. Use copies of important photos, test cautiously,
-and keep the camera sufficiently charged. The app cannot guarantee camera stability.
+**Darkroom is experimental; use it at your own risk.** Keep copies of important
+photos, test cautiously, and keep the camera sufficiently charged. Please report
+problems on the [GitHub issue tracker](https://github.com/muzsielod/Darkroom/issues).
 
 ## Compatibility and output
 
@@ -131,8 +131,8 @@ After an unexpected interruption during watched development, automatic retry is
 blocked and a report shows the last recorded stage and approximate memory use.
 Photograph the report before acknowledging it. Acknowledging stops watching;
 starting again may retry journaled photos. A partial output may remain after a
-power loss, so recovery uses a different name. The report cannot identify the cause
-of a camera restart. Removing app data also removes the pending journal.
+power loss, so recovery uses a different name. Removing app data also removes the
+pending journal.
 
 Manual batches monitor new camera JPEGs and restart an interrupted attempt after
 the same quiet period, but do not add new photos to the selected batch. Manual
