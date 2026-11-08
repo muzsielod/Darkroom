@@ -25,24 +25,24 @@ public class DiagnosticLogTest {
             if (files != null) for (File file : files) assertTrue(file.delete());
             assertTrue(directory.delete());
         }
+    }
 
-        @Test public void testOutputsDoNotOverwriteAndRequireEndMarker() throws Exception {
-            File directory = Files.createTempDirectory("darkroom-output").toFile();
-            try {
-                File first = DiagnosticQueue.unusedOutput(directory);
-                File second = DiagnosticQueue.unusedOutput(directory);
-                assertEquals("DRK00001.JPG", first.getName());
-                assertEquals("DRK00002.JPG", second.getName());
-                assertFalse(DiagnosticQueue.completeJpeg(first));
-                FileOutputStream out = new FileOutputStream(first);
-                try { out.write(new byte[] { (byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xd9 }); }
-                finally { out.close(); }
-                assertTrue(DiagnosticQueue.completeJpeg(first));
-            } finally {
-                File[] files = directory.listFiles();
-                if (files != null) for (File file : files) assertTrue(file.delete());
-                assertTrue(directory.delete());
-            }
+    @Test public void testOutputsDoNotOverwriteAndRequireEndMarker() throws Exception {
+        File directory = Files.createTempDirectory("darkroom-output").toFile();
+        try {
+            File first = DiagnosticQueue.unusedOutput(directory);
+            File second = DiagnosticQueue.unusedOutput(directory);
+            assertEquals("DRK00001.JPG", first.getName());
+            assertEquals("DRK00002.JPG", second.getName());
+            assertFalse(DiagnosticQueue.completeJpeg(first));
+            FileOutputStream out = new FileOutputStream(first);
+            try { out.write(new byte[] { (byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xd9 }); }
+            finally { out.close(); }
+            assertTrue(DiagnosticQueue.completeJpeg(first));
+        } finally {
+            File[] files = directory.listFiles();
+            if (files != null) for (File file : files) assertTrue(file.delete());
+            assertTrue(directory.delete());
         }
     }
 }
