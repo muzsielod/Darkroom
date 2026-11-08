@@ -66,17 +66,6 @@ final class WorkerClient {
         new WorkerClient().run(context.getApplicationContext(), in, out, scratch, film, settings, progress);
     }
 
-    static void processWithScreenWake(final Context context, final File in, final File out, final File scratch,
-            final FilmStock film, final DevelopSettings settings, final Pipeline.Progress progress)
-            throws IOException, InterruptedException {
-        boolean enabled = Prefs.keepScreenOn(context);
-        ScreenWake.run(enabled, enabled ? ScreenWake.create(context) : null, new ScreenWake.Work() {
-            public void run() throws IOException, InterruptedException {
-                process(context, in, out, scratch, film, settings, progress);
-            }
-        });
-    }
-
     private void run(Context context, File in, File out, File scratch, FilmStock film,
             DevelopSettings settings, final Pipeline.Progress progress) throws IOException, InterruptedException {
         HandlerThread receiver = new HandlerThread("darkroom-worker-replies");

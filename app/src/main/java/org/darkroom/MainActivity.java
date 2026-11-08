@@ -24,6 +24,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.ListView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -49,7 +50,7 @@ public class MainActivity extends Activity {
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7
     };
-    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back, R.id.fullres, R.id.camera_link, R.id.date_imprint, R.id.keep_screen_on };
+    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back, R.id.fullres, R.id.camera_link, R.id.date_imprint };
     private static final int[] BROWSE_ACTIONS = { R.id.next, R.id.view_photos, R.id.back };
     private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7 };
     private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7 };
@@ -96,29 +97,31 @@ public class MainActivity extends Activity {
                     .setPositiveButton("OK", null).show();
                 return;
             }
-            new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostic test")
-                .setMessage("Choose a development test, decoder memory test, power settings probe or experimental wheel input test. "
-                    + "The development test processes each photo twice, with and without CPU sleep prevention. Originals are not modified. "
-                    + "A camera restart is possible. Stop if the camera becomes hot or unstable. "
-                    + "Logs and test JPEGs are saved in Darkroom/LOGS on the card. "
-                    + "Processing logs are " + (Prefs.diagnosticLogging(MainActivity.this) ? "enabled" : "disabled")
-                    + " for manual and watched development. Selecting photos for a test enables them.")
-                .setPositiveButton("Choose test", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        new AlertDialog.Builder(MainActivity.this).setTitle("Choose test")
-                            .setItems(new String[] { "Develop photos", "Decoder memory (one photo)",
-                                    "Power settings (read only)", "Experimental wheel input" },
-                                new DialogInterface.OnClickListener() {
-                                    public void onClick(DialogInterface dialog, int choice) {
-                                        if (choice == 2) showPowerSettingsDiagnostic();
-                                        else if (choice == 3) showWheelInputDiagnostic();
-                                        else beginDiagnosticSelection(choice == 1);
-                                    }
+            showDiagnosticMenu();
+        }
+    };
 
-                                }).setNegativeButton("Cancel", null).show();
-                    }
-                }).setNeutralButton(Prefs.diagnosticLogging(MainActivity.this) ? "Disable logs" : "Enable logs", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
+    private void showDiagnosticMenu() {
+        String message = "Development tests process photos twice. Originals are unchanged. "
+            + "A camera restart is possible; stop if hot or unstable. Logs and test JPEGs: Darkroom/LOGS. "
+            + "Processing logs are " + (Prefs.diagnosticLogging(this) ? "enabled" : "disabled")
+            + "; choosing photos for a test enables them.";
+        showCompactDiagnosticMenu("Diagnostic test", message,
+            new String[] { "Choose test", Prefs.diagnosticLogging(this) ? "Disable logs" : "Enable logs" },
+            new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int choice) {
+                    if (choice == 0) {
+                        showCompactDiagnosticMenu("Choose test", "",
+                            new String[] { "Develop photos", "Decoder memory (one photo)",
+                                "Power settings (read only)", "Experimental wheel input" },
+                            new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int item) {
+                                    if (item == 2) showPowerSettingsDiagnostic();
+                                    else if (item == 3) showWheelInputDiagnostic();
+                                    else beginDiagnosticSelection(item == 1);
+                                }
+                            });
+                    } else {
                         try {
                             boolean enabled = !Prefs.diagnosticLogging(MainActivity.this);
                             Prefs.setDiagnosticLogging(MainActivity.this, enabled);
@@ -128,9 +131,71 @@ public class MainActivity extends Activity {
                                 .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
                         }
                     }
-                }).setNegativeButton("Cancel", null).show();
+                }
+            });
+    }
+
+    private void showCompactDiagnosticMenu(String title, String message, String[] choices,
+            final DialogInterface.OnClickListener action) {
+        final ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int padding = (int) (6 * getResources().getDisplayMetrics().density + 0.5f);
+        content.setPadding(padding, padding, padding, padding);
+        scroll.addView(content);
+        if (message.length() > 0) {
+            TextView description = new TextView(this);
+            description.setTextSize(12);
+            description.setText(message);
+            content.addView(description);
         }
-    };
+        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(scroll).create();
+        final Button[] buttons = new Button[choices.length + 1];
+        for (int i = 0; i < buttons.length; i++) {
+            final int choice = i;
+            Button button = new Button(this);
+            button.setText(i == choices.length ? "Cancel" : choices[i]);
+            button.setTextSize(12);
+            button.setMinHeight(0);
+            button.setMinimumHeight(0);
+            button.setPadding(padding, padding, padding, padding);
+            button.setFocusableInTouchMode(true);
+            button.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    dialog.dismiss();
+                    if (choice < buttons.length - 1) action.onClick(dialog, choice);
+                }
+            });
+            buttons[i] = button;
+            content.addView(button, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        dialog.setOnKeyListener(new DialogInterface.OnKeyListener() {
+            public boolean onKey(DialogInterface d, int keyCode, KeyEvent event) {
+                int key = effectiveKey(event);
+                if (isBackKey(key)) {
+                    if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) d.dismiss();
+                    return true;
+                }
+                boolean direction = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
+                    || key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (!direction && !isSelectKey(key)) return false;
+                if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+                int current = 0;
+                for (int i = 0; i < buttons.length; i++) if (buttons[i].hasFocus()) { current = i; break; }
+                if (direction) {
+                    int step = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                    buttons[(current + step + buttons.length) % buttons.length].requestFocus();
+                } else if (event.getRepeatCount() == 0) {
+                    buttons[current].performClick();
+                }
+                return true;
+            }
+        });
+        dialog.show();
+        buttons[0].requestFocus();
+    }
     private void showWheelInputDiagnostic() {
         new AlertDialog.Builder(this).setTitle("Experimental wheel input")
             .setMessage("This attempts up to four right/left wheel pairs at 30-second intervals, starting "
@@ -482,21 +547,6 @@ public class MainActivity extends Activity {
                 } catch (IllegalStateException e) {
                     c.setOnCheckedChangeListener(null);
                     c.setChecked(Prefs.dateImprint(MainActivity.this));
-                    c.setOnCheckedChangeListener(this);
-                    activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Setting not saved")
-                        .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
-                }
-            }
-        });
-        CheckBox keepScreenOn = (CheckBox) findViewById(R.id.keep_screen_on);
-        keepScreenOn.setChecked(Prefs.keepScreenOn(this));
-        keepScreenOn.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton c, boolean v) {
-                try {
-                    Prefs.setKeepScreenOn(MainActivity.this, v);
-                } catch (IllegalStateException e) {
-                    c.setOnCheckedChangeListener(null);
-                    c.setChecked(Prefs.keepScreenOn(MainActivity.this));
                     c.setOnCheckedChangeListener(this);
                     activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Setting not saved")
                         .setMessage(e.getMessage()).setPositiveButton("OK", null).show();

@@ -151,8 +151,7 @@ public class DevelopQueue extends Thread {
                                 MemoryGuard.check(context, f);
                                 File output = Pipeline.unusedOutputFor(f);
                                 trace("OUTPUT " + output.getAbsolutePath());
-                                trace("SCREEN_WAKE requested=" + Prefs.keepScreenOn(context));
-                                WorkerClient.processWithScreenWake(context, f, output, scratchDir, stock, settings,
+                                WorkerClient.process(context, f, output, scratchDir, stock, settings,
                                     new Pipeline.Progress() {
                                     private int milestone = -1;
                                     private String lastStage = "";

@@ -275,9 +275,7 @@ public class WatchService extends Service {
                                 if (watchLog != null && !trace("BEGIN " + attemptDetails + " attempt=" + attempt
                                         + " output=" + output.getAbsolutePath() + "; " + memorySnapshot()))
                                     throw new InterruptedException("Diagnostic log failed");
-                                if (watchLog != null && !trace("SCREEN_WAKE requested=" + Prefs.keepScreenOn(this)))
-                                    throw new InterruptedException("Diagnostic log failed");
-                                WorkerClient.processWithScreenWake(this, f, output, getExternalCacheDir(),
+                                WorkerClient.process(this, f, output, getExternalCacheDir(),
                                     jobStock, jobSettings,
                                     new Pipeline.Progress() {
                                         private int lastMilestone = -1;

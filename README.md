@@ -159,14 +159,6 @@ or exit to release it and conserve battery. Manual development holds a wake lock
 the batch. The screen may still turn off and camera power management may override it;
 processing through camera power saving is not guaranteed. A longer camera power-save
 timeout can reduce interruptions, but does not guarantee uninterrupted processing.
-The experimental **Keep screen on (developing)** option in the film options screen
-requests a dim-screen wake lock for each manual or watched development attempt,
-including while the app is minimized. It is off by default and released on completion,
-failure or cancellation; it is not held while waiting between attempts or watching
-idle. This can increase battery use, will not turn an already-dark screen on, and may
-be ignored by Sony firmware. It does not send camera inputs or guarantee that the
-camera stays awake. Diagnostic development tests retain their existing wake-lock
-comparison and do not use this option.
 
 Each development attempt runs in a separate short-lived process. The app waits for
 its result and process exit before starting another photo, so Android can reclaim
@@ -186,6 +178,8 @@ current settings and resolution. A 15-second pause separates attempts. After a s
 initial test, repeated testing can be started explicitly; double-press Delete and choose
 Exit to stop it. Do not leave a stress test unattended. Stop if the camera becomes hot
 or unstable, and keep copies of important photos.
+The diagnostic menus scroll; use the wheel or directional keys to move between the
+compact buttons, and Delete to close the menu.
 
 Logs and separate test JPEGs are retained in `Darkroom/LOGS` on the external-storage
 root. Files use short 8.3 names. Each log records the selected source paths, settings,
