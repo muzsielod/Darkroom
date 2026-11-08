@@ -5,9 +5,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -51,15 +49,30 @@ public final class CameraIcon {
             g.fill(camera);
             g.setColor(new Color(255, 235, 201));
             g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(camera);
-            g.draw(new Ellipse2D.Double(80, 94, 92, 92));
-            g.draw(new Ellipse2D.Double(91, 105, 70, 70));
-            g.draw(new Ellipse2D.Double(107, 121, 38, 38));
-            g.draw(new RoundRectangle2D.Double(39, 107, 24, 14, 3, 3));
-            g.drawLine(31, 84, 55, 84);
-            g.drawLine(195, 83, 215, 83);
-            g.drawLine(180, 110, 211, 110);
-            g.drawLine(183, 118, 211, 118);
+            Path2D line = new Path2D.Double();
+            line.moveTo(32, 196);
+            line.quadTo(25, 193, 25, 184);
+            line.lineTo(25, 102);
+            line.quadTo(25, 91, 32, 91);
+            line.lineTo(72, 91);
+            line.lineTo(89, 67);
+            line.lineTo(117, 67);
+            line.lineTo(126, 54);
+            line.lineTo(150, 54);
+            line.lineTo(162, 67);
+            line.lineTo(173, 91);
+            line.lineTo(220, 91);
+            line.quadTo(231, 91, 231, 102);
+            line.lineTo(231, 184);
+            line.quadTo(231, 196, 220, 196);
+            line.lineTo(128, 196);
+            line.lineTo(128, 187);
+            for (int i = 1; i <= 360; i++) {
+                double angle = Math.PI / 2 + i * Math.PI * 4 / 360;
+                double radius = 47 - i * 36.0 / 360;
+                line.lineTo(128 + radius * Math.cos(angle), 140 + radius * Math.sin(angle));
+            }
+            g.draw(line);
         } finally {
             g.dispose();
         }
