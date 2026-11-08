@@ -18,10 +18,14 @@ public class FilmLook {
     private final int[] lutR = new int[256], lutG = new int[256], lutB = new int[256];
     private final boolean bw;
     private final int sat, grainAmt, gsize, seed, imgW, imgH, glowAmt, rh;
+    private final int grainCell, grainGridWidth;
+    private final int[] grainTone = new int[256];
     private final int highlightTone, shadowTone, sharpAmt;
     private final int[] spat, wl, wc;
     private short[] lumH, cbH, crH, cbT, crT, cbF, crF;
     private final int[] xa, xb, xw;
+    private int[] grainLattice0, grainLattice1;
+    private int grainLatticeY = Integer.MIN_VALUE;
     private int[] glow, lumBuf;
     private int gw, gh;
     private int[] gx1, gx2, gwx; // per-column glow sampling tables
@@ -51,6 +55,16 @@ public class FilmLook {
         this.shadowTone = s.shadowTone;
         this.grainAmt = s.grain * 48 / 100;
         this.gsize = Math.max(1, st.grainSize);
+        int longSide = Math.max(1, Math.max(imgW, imgH));
+        long cellSize = (4L * this.gsize * 1732 + longSide / 2) / longSide;
+        this.grainCell = (int) Math.max(2L, Math.min(12L, cellSize));
+        this.grainGridWidth = (imgW + grainCell - 1) / grainCell + 1;
+        for (int i = 0; i < grainTone.length; i++) {
+            int shadows = smoothWeight(i * 256 / 48);
+            int highlights = smoothWeight((255 - i) * 256 / 48);
+            int envelope = shadows * highlights >> 8;
+            grainTone[i] = 32 + (224 * envelope >> 8);
+        }
         this.glowAmt = s.halation * 3000 / 100;
         double[] g = { st.gammaR, st.gammaG, st.gammaB };
         double[] sh = { st.shadowR, st.shadowG, st.shadowB };
@@ -174,6 +188,43 @@ public class FilmLook {
         return h ^ (h >>> 16);
     }
 
+    private void prepareGrainLattice(int y) {
+        int row = y / grainCell;
+        if (grainLattice0 == null) {
+            grainLattice0 = new int[grainGridWidth];
+            grainLattice1 = new int[grainGridWidth];
+        }
+        if (row == grainLatticeY) return;
+        if (row == grainLatticeY + 1) {
+            int[] previous = grainLattice0;
+            grainLattice0 = grainLattice1;
+            grainLattice1 = previous;
+            fillGrainLatticeRow(row + 1, grainLattice1);
+        } else {
+            fillGrainLatticeRow(row, grainLattice0);
+            fillGrainLatticeRow(row + 1, grainLattice1);
+        }
+        grainLatticeY = row;
+    }
+
+    private void fillGrainLatticeRow(int y, int[] row) {
+        for (int x = 0; x < row.length; x++) {
+            row[x] = noise(x, y, seed);
+        }
+    }
+
+    private static int noise(int x, int y, int seed) {
+        return (hash(x, y, seed) & 255) + (hash(x + 977, y + 313, seed) & 255) - 255;
+    }
+
+    private int clusteredGrain(int x, int y) {
+        int cellX = x / grainCell;
+        int wx = smoothWeight((x % grainCell) * 256 / grainCell);
+        int wy = smoothWeight((y % grainCell) * 256 / grainCell);
+        return lerp(grainLattice0[cellX], grainLattice0[cellX + 1],
+            grainLattice1[cellX], grainLattice1[cellX + 1], wx, wy);
+    }
+
     /**
      * in: inRows rows of w ARGB pixels; the first topRows (0 or 1) are context only.
      * Writes 'rows' processed rows into out. y0 = global y of the first output row.
@@ -192,6 +243,7 @@ public class FilmLook {
         }
         for (int j = 0; j < rows; j++) {
             int ri = j + topRows, gy = y0 + j;
+            if (grainAmt > 0) prepareGrainLattice(gy);
             int hwC = (w + 1) >> 1, hrC = (inRows + 1) >> 1;
             int ca = Math.max(0, Math.min(hrC - 1, (ri - 1) >> 1)), cb2 = Math.max(0, Math.min(hrC - 1, ((ri - 1) >> 1) + 1));
             int cwy = (ri & 1) == 0 ? 192 : 64;
@@ -261,11 +313,10 @@ public class FilmLook {
 
                 if (grainAmt > 0) {
                     int l = (77 * r + 151 * g + 28 * b) >> 8;
-                    int dd = l - 128;
-                    int wt = Math.max(40, 256 - (dd * dd >> 6));
-                    int cx = gsize == 1 ? x : x / gsize, cy = gsize == 1 ? gy : gy / gsize;
-                    int nz = (hash(cx, cy, seed) & 255) + (hash(cx + 977, cy + 313, seed) & 255) - 255;
-                    int delta = (nz * grainAmt * wt) >> 16;
+                    int fine = noise(x, gy, seed);
+                    int clustered = clusteredGrain(x, gy);
+                    int nz = (fine * 180 + clustered * 76) >> 8;
+                    int delta = (nz * grainAmt * grainTone[l]) >> 16;
                     r += delta; g += delta; b += delta;
                 }
                 out[j * w + x] = 0xFF000000 | clamp(r) << 16 | clamp(g) << 8 | clamp(b);
@@ -279,6 +330,11 @@ public class FilmLook {
 
     private static int toneWeight(int value) {
         int t = Math.max(0, Math.min(256, value * 256 / 128));
+        return t * t * (768 - 2 * t) >> 16;
+    }
+
+    private static int smoothWeight(int value) {
+        int t = Math.max(0, Math.min(256, value));
         return t * t * (768 - 2 * t) >> 16;
     }
 
