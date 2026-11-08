@@ -1,6 +1,8 @@
 # Darkroom
 
-Darkroom develops JPEGs on compatible Sony Android cameras into film-inspired images.
+Darkroom was developed for the **Sony A7 (ILCE-7)** and develops JPEGs into
+film-inspired images. It may work on other Sony Android cameras, but those models
+have not been tested by this project and compatibility is not guaranteed.
 It preserves the original JPEG and writes a separate `DRKxxxxx.JPG` alongside it.
 Shoot RAW+JPEG to retain the camera RAW as well: Darkroom does **not** decode or
 modify RAW files.
@@ -12,8 +14,8 @@ and keep the camera sufficiently charged. The app cannot guarantee camera stabil
 ## Compatibility and output
 
 - The camera-settings link supports **Sony ILCE-7 firmware 3.20 only**. Other camera
-  models must turn it off in Options before loading a film. Basic processing and
-  controls on other Sony Android cameras have not been comprehensively verified.
+  models must turn it off in Options before loading a film. Processing and
+  controls on other Sony Android camera models have not been tested.
 - The default output is half resolution; Options can enable full resolution, which
   requires more time and memory. Processing is strip-based and produces JPEG.
 - Output contains a JPEG comment with the film ID, profile revision, slider values
