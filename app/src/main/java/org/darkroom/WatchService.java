@@ -100,6 +100,12 @@ public class WatchService extends Service {
                 stop = true;
                 stopSelf();
                 return START_NOT_STICKY;
+            } catch (SecurityException e) {
+                lastError = "Cannot create diagnostic log: " + e.toString();
+                Log.e("Darkroom", lastError, e);
+                stop = true;
+                stopSelf();
+                return START_NOT_STICKY;
             }
         }
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
@@ -114,6 +120,7 @@ public class WatchService extends Service {
         } catch (RuntimeException e) {
             Log.e("Darkroom", "Cannot read pending photo journal", e);
             lastError = "Cannot read pending photo journal: " + e.getMessage();
+            trace("FAIL " + lastError + " " + e.toString());
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -150,7 +157,10 @@ public class WatchService extends Service {
             if (files == null) {
                 String path = d.getAbsolutePath();
                 unreadable.add(path);
-                if (!unreadableFolders.contains(path)) Log.w("Darkroom", "Cannot read photo folder: " + path);
+                if (!unreadableFolders.contains(path)) {
+                    Log.w("Darkroom", "Cannot read photo folder: " + path);
+                    trace("WARNING Cannot read photo folder: " + path);
+                }
                 continue;
             }
             for (File f : files) {
@@ -171,6 +181,7 @@ public class WatchService extends Service {
                         } catch (RuntimeException e) {
                             Log.e("Darkroom", "Cannot save pending photo " + path, e);
                             lastError = "Cannot save pending photo " + f.getName() + ": " + e.getMessage();
+                            trace("FAIL Cannot save pending photo " + path + " " + e.toString());
                             continue;
                         }
                     }
@@ -366,6 +377,7 @@ public class WatchService extends Service {
             synchronized (wakeGuard) {
                 if (!stop) {
                     Log.e("Darkroom", "Photo processing worker stopped unexpectedly");
+                    trace("FAIL Photo processing worker stopped unexpectedly");
                     info = "Photo processing stopped unexpectedly.";
                     stop = true;
                     h.removeCallbacks(poll);
@@ -403,6 +415,13 @@ public class WatchService extends Service {
             Log.e("Darkroom", "Diagnostic log failed", e);
             watchLog = null;
             lastError = "Diagnostic log failed; watching stopped: " + e.getMessage();
+            stop = true;
+            stopSelf();
+            return false;
+        } catch (SecurityException e) {
+            Log.e("Darkroom", "Diagnostic log failed", e);
+            watchLog = null;
+            lastError = "Diagnostic log failed; watching stopped: " + e.toString();
             stop = true;
             stopSelf();
             return false;

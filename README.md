@@ -150,7 +150,7 @@ memory and input size. It stops conservatively if projected native allocation re
 48 MiB, available memory would fall to 64 MiB after accounting for the input, or
 Android reports low memory. These experimental limits are estimates, not measured safe
 boundaries; they cannot prevent all interruptions. The watcher retains pending photos.
-The stop is reported on screen and in the Android log; watched diagnostic logs also
+The stop is reported on screen and in the Android log; processing diagnostic logs also
 record it when enabled. Once writes have finished, powering the camera off may reclaim
 process memory before another batch.
 
@@ -191,10 +191,13 @@ The test uses the real JPEG pipeline and monitors camera storage, but it does no
 simulate the camera shutter or exercise the watched-photo queue. The no-wake-lock
 pass does not force the camera to sleep; it only removes Darkroom's CPU wake lock.
 The log can identify the last recorded stage, not by itself the cause of a reboot.
-Selecting photos for a development or decoder test also enables separate logs for real watched processing,
-including detections, attempts, milestones, errors and successful outputs. It remains
-enabled until **Disable logs** is chosen in the long-press menu; stop watching before
-changing this setting. Watched processing stops if its diagnostic log cannot be written.
+Use **Enable logs** in the long-press menu to enable separate logs for manual and
+watched processing, including attempts, milestones, reported errors and successful outputs.
+Selecting photos for a development or decoder test also enables these logs. Choose
+**Disable logs** to turn them off; stop watching before changing this setting.
+Manual and watched processing stop if their diagnostic log cannot be written.
+An abrupt process or camera shutdown may leave only the last synced milestone, not an
+error explaining the interruption.
 Logging adds storage writes and processing overhead; disable it when it is not needed.
 Development-test logs include worker PID and native memory at milestones and an
 exit entry after worker death; other memory snapshots are from the main app process.

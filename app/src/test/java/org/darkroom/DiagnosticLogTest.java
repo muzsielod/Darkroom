@@ -2,12 +2,45 @@ package org.darkroom;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class DiagnosticLogTest {
+    @Test public void reportsFailureWhenLogCannotBeCreated() throws Exception {
+        File parent = Files.createTempFile("darkroom-log-parent", ".tmp").toFile();
+        try {
+            try {
+                new DiagnosticLog(new File(parent, "LOGS"));
+                fail("Expected log creation to fail");
+            } catch (IOException expected) {
+                assertTrue(expected.getMessage().contains("Cannot create diagnostic folder"));
+            }
+        } finally {
+            assertTrue(parent.delete());
+        }
+    }
+
+    @Test public void reportsFailureWhenLogCannotBeWritten() throws Exception {
+        File directory = Files.createTempDirectory("darkroom-log-failure").toFile();
+        try {
+            DiagnosticLog log = new DiagnosticLog(directory);
+            assertTrue(log.file().delete());
+            assertTrue(log.file().mkdir());
+            try {
+                log.write("FAIL worker exited");
+                fail("Expected log write to fail");
+            } catch (IOException expected) {
+                // A failed sync/write must not be reported as a successful diagnostic.
+            }
+            assertTrue(log.file().delete());
+        } finally {
+            assertTrue(directory.delete());
+        }
+    }
+
     @Test public void createsDistinctShortNamesAndPersistsMilestones() throws Exception {
         File directory = Files.createTempDirectory("darkroom-log").toFile();
         try {

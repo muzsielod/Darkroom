@@ -6,7 +6,9 @@ package org.darkroom;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Environment;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 import java.io.File;
 import java.io.IOException;
@@ -32,6 +34,34 @@ public class DevelopQueue extends Thread {
     private boolean finished, finishedCancelled;
     private int finishedFailures;
     private String finishedError = "";
+    private DiagnosticLog diagnosticLog;
+    private boolean logFailed;
+
+    private static final class LogFailure extends RuntimeException {
+        LogFailure(Exception cause) { super(cause); }
+    }
+
+    private void trace(String message) {
+        if (diagnosticLog == null) return;
+        try {
+            diagnosticLog.write(message);
+        } catch (IOException e) {
+            logFailed = true;
+            throw new LogFailure(e);
+        } catch (SecurityException e) {
+            logFailed = true;
+            throw new LogFailure(e);
+        }
+    }
+
+    private String recordFailure(String message) {
+        try {
+            trace("FAIL " + message);
+            return message;
+        } catch (LogFailure e) {
+            return message + "; diagnostic log failed: " + e.getCause();
+        }
+    }
 
     public DevelopQueue(Context context, List<File> files, File scratchDir, FilmStock stock,
             DevelopSettings settings, Listener l) {
@@ -64,15 +94,31 @@ public class DevelopQueue extends Thread {
     }
 
     @Override public void run() {
-        PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-        PowerManager.WakeLock wakeLock = power.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:manual-processing");
-        wakeLock.acquire();
+        PowerManager.WakeLock wakeLock = null;
         final int n = files.size();
         int failures = 0;
         String lastError = "";
         ManualCaptureMonitor monitor = null;
         try {
+            if (Prefs.diagnosticLogging(context)) {
+                try {
+                    diagnosticLog = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
+                } catch (IOException e) {
+                    throw new LogFailure(e);
+                } catch (SecurityException e) {
+                    throw new LogFailure(e);
+                }
+                trace("MANUAL START photos=" + n + " film=" + stock.id
+                    + " resolution=" + (Prefs.fullRes(context) ? "full" : "half")
+                    + " imprint=" + Prefs.dateImprint(context) + " wake=partial-enabled");
+                trace("SETTINGS contrast=" + settings.contrast + " saturation=" + settings.saturation
+                    + " detail=" + settings.detail + " grain=" + settings.grain + " halation=" + settings.halation
+                    + " highlightTone=" + settings.highlightTone + " shadowTone=" + settings.shadowTone
+                    + " highlightRolloff=" + settings.highlightRolloff);
+            }
+            PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:manual-processing");
+            wakeLock.acquire();
             monitor = new ManualCaptureMonitor();
             monitor.start();
             final ManualCaptureMonitor capture = monitor;
@@ -95,45 +141,79 @@ public class DevelopQueue extends Thread {
                         final long generation = capture.readyGeneration();
                         if (generation < 0) continue;
                         try {
+                            final long started = SystemClock.elapsedRealtime();
+                            trace("BEGIN item=" + (idx + 1) + "/" + n + " input=" + f.getAbsolutePath()
+                                + " bytes=" + f.length());
                             synchronized (Pipeline.class) {
                                 if (cancelled || capture.interrupted(generation)) {
                                     throw new InterruptedException("Processing paused");
                                 }
                                 MemoryGuard.check(context, f);
-                                WorkerClient.process(context, f, Pipeline.unusedOutputFor(f), scratchDir, stock, settings,
+                                File output = Pipeline.unusedOutputFor(f);
+                                trace("OUTPUT " + output.getAbsolutePath());
+                                WorkerClient.process(context, f, output, scratchDir, stock, settings,
                                     new Pipeline.Progress() {
+                                    private int milestone = -1;
+                                    private String lastStage = "";
                                     public void onStage(final String stage, final int pct) {
                                         reportProgress(idx, n, f.getName(), stage, pct);
+                                        int next = pct / 10;
+                                        if (next != milestone || !stage.equals(lastStage)) {
+                                            milestone = next; lastStage = stage;
+                                            trace("STAGE input=" + f.getAbsolutePath() + " " + stage + " " + pct
+                                                + "% elapsed_ms=" + (SystemClock.elapsedRealtime() - started));
+                                        }
                                     }
                                     public boolean isCancelled() { return cancelled || capture.interrupted(generation); }
                                 });
+                                trace("SUCCESS input=" + f.getAbsolutePath() + " output=" + output.getAbsolutePath()
+                                    + " bytes=" + output.length() + " elapsed_ms=" + (SystemClock.elapsedRealtime() - started));
                             }
                             break;
                         } catch (InterruptedException e) {
+                            trace("INTERRUPTED input=" + f.getAbsolutePath() + " " + e.toString());
                             if (cancelled || Thread.currentThread().isInterrupted()) throw e;
                             reportProgress(idx, n, f.getName(), "Waiting for camera", 0);
                         }
                     }
                 } catch (final IOException e) {
                     failures++;
-                    lastError = f.getName() + ": " + e.getMessage();
+                    lastError = recordFailure(f.getAbsolutePath() + ": " + e.toString());
                     reportProgress(idx, n, f.getName(), "Error: " + e.getMessage(), 0);
-                    if (e instanceof Pipeline.MemoryException || e instanceof MemoryGuard.LimitException
+                    if (logFailed || e instanceof Pipeline.MemoryException || e instanceof MemoryGuard.LimitException
                             || e instanceof WorkerClient.WorkerFailure) {
                         Log.w("Darkroom", "Manual processing stopped: " + e.getMessage());
                         break;
                     }
                 }
             }
-        } catch (InterruptedException e) { cancelled = true; }
-        catch (IOException e) { failures++; lastError = "Camera monitoring: " + e.getMessage(); }
+        } catch (InterruptedException e) {
+            cancelled = true;
+            try { trace("MANUAL STOPPED " + e.toString()); }
+            catch (LogFailure logging) { failures++; lastError = "Diagnostic log failed: " + logging.getCause(); }
+        }
+        catch (LogFailure e) {
+            failures++; lastError = "Diagnostic log failed; development stopped: " + e.getCause();
+            Log.e("Darkroom", lastError, e);
+        }
+        catch (IOException e) { failures++; lastError = recordFailure("Manual development: " + e.toString()); }
         catch (RuntimeException e) {
             Log.e("Darkroom", "Manual development stopped unexpectedly", e);
-            failures++; lastError = "Unexpected application error: " + e.toString();
+            failures++; lastError = recordFailure("Unexpected application error: " + e.toString());
+        } catch (OutOfMemoryError e) {
+            failures++; lastError = recordFailure("Manual development ran out of memory: " + e.toString());
         }
         finally {
             if (monitor != null) monitor.stopMonitor();
-            wakeLock.release();
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        }
+        try {
+            trace("MANUAL END cancelled=" + cancelled + " failures=" + failures
+                + (lastError.length() > 0 ? " last_error=" + lastError : ""));
+        } catch (LogFailure e) {
+            failures++;
+            lastError = "Diagnostic log failed: " + e.getCause()
+                + (lastError.length() > 0 ? "; previous error: " + lastError : "");
         }
         final boolean c = cancelled;
         final int failed = failures;

@@ -101,7 +101,8 @@ public class MainActivity extends Activity {
                     + "The development test processes each photo twice, with and without CPU sleep prevention. Originals are not modified. "
                     + "A camera restart is possible. Stop if the camera becomes hot or unstable. "
                     + "Logs and test JPEGs are saved in Darkroom/LOGS on the card. "
-                    + "Selecting photos also enables watched-processing logs until disabled here.")
+                    + "Processing logs are " + (Prefs.diagnosticLogging(MainActivity.this) ? "enabled" : "disabled")
+                    + " for manual and watched development. Selecting photos for a test enables them.")
                 .setPositiveButton("Choose test", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         new AlertDialog.Builder(MainActivity.this).setTitle("Choose test")
@@ -114,11 +115,12 @@ public class MainActivity extends Activity {
                                     }
                                 }).setNegativeButton("Cancel", null).show();
                     }
-                }).setNeutralButton("Disable logs", new DialogInterface.OnClickListener() {
+                }).setNeutralButton(Prefs.diagnosticLogging(MainActivity.this) ? "Disable logs" : "Enable logs", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         try {
-                            Prefs.setDiagnosticLogging(MainActivity.this, false);
-                            Toast.makeText(MainActivity.this, "Watched-processing logs disabled", Toast.LENGTH_LONG).show();
+                            boolean enabled = !Prefs.diagnosticLogging(MainActivity.this);
+                            Prefs.setDiagnosticLogging(MainActivity.this, enabled);
+                            Toast.makeText(MainActivity.this, "Processing logs " + (enabled ? "enabled" : "disabled"), Toast.LENGTH_LONG).show();
                         } catch (IllegalStateException e) {
                             new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostics unavailable")
                                 .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
