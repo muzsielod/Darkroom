@@ -35,7 +35,9 @@ final class CameraLink {
         new Mapping("portra400", PORTRAIT, 5500),
         new Mapping("vista100", NEUTRAL, 5600),
         new Mapping("cine800t", NEUTRAL, 4000),
-        new Mapping("tmax400", MONO, 0)
+        new Mapping("tmax400", MONO, 0),
+        new Mapping("hp5plus400", MONO, 0),
+        new Mapping("ultramax400", STANDARD, 5500)
     };
 
     private static Mapping mapping(String id) {

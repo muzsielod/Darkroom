@@ -92,6 +92,8 @@ changing settings in the camera.
 | Vista 100 | Neutral | 5600 K |
 | 800T | Neutral | 4000 K |
 | T-Max 400 | B&W | Auto |
+| HP5 Plus 400 | B&W | Auto |
+| UltraMax 400 | Standard | 5500 K |
 
 These settings are subjective, uncalibrated starting points. Fixed white balance can
 produce strong casts under different lighting. The link clears Picture Effect and
@@ -148,8 +150,8 @@ the batch. The screen may still turn off and camera power management may overrid
 Built-in profiles are in `app/src/main/assets/films`. To add a profile without
 recompiling, place a lowercase `.film` properties file in `Darkroom/films` under the
 external-storage root. Its filename is its ID; an ID matching a built-in replaces it.
-The IDs are `gold200`, `colorplus200`, `portra400`, `cine800t`, `vista100` and
-`tmax400`. Custom files and the `.film` extension have not been verified on the A7's
+The IDs are `gold200`, `colorplus200`, `portra400`, `cine800t`, `vista100`,
+`tmax400`, `hp5plus400` and `ultramax400`. Custom files and the `.film` extension have not been verified on the A7's
 card interface. Profiles are cached for the app process; restart it to reload changes.
 Invalid profiles are skipped and logged.
 

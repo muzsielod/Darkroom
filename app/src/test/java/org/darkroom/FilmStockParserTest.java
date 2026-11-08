@@ -27,7 +27,7 @@ public class FilmStockParserTest {
                 in.close();
             }
         }
-        assertEquals(6, count);
+        assertEquals(8, count);
     }
 
     @Test public void customProfileUsesSameParserAndLegacyDefaults() throws Exception {
@@ -40,6 +40,31 @@ public class FilmStockParserTest {
         assertEquals(0.6, stock.grain, 0.0001);
         assertEquals(0, stock.highlightRolloff);
         assertEquals(1, stock.profileRevision);
+    }
+
+    @Test public void newProfilesProduceDistinctColorAndMonochromeLooks() throws Exception {
+        FilmStock hp5 = readBuiltIn("hp5plus400");
+        FilmStock ultramax = readBuiltIn("ultramax400");
+        FilmStock tmax = readBuiltIn("tmax400");
+        FilmStock gold = readBuiltIn("gold200");
+        assertTrue(hp5.bw);
+        assertFalse(ultramax.bw);
+        assertTrue(DevelopSettings.forStock(hp5).grain > DevelopSettings.forStock(tmax).grain);
+        assertTrue(DevelopSettings.forStock(ultramax).saturation > DevelopSettings.forStock(gold).saturation);
+
+        int[] source = new int[256];
+        java.util.Arrays.fill(source, 0xffc08040);
+        int[] mono = develop(hp5, source);
+        int[] color = develop(ultramax, source);
+        int[] oldMono = develop(tmax, source);
+        int[] oldColor = develop(gold, source);
+        for (int pixel : mono) {
+            assertEquals((pixel >> 16) & 255, (pixel >> 8) & 255);
+            assertEquals((pixel >> 8) & 255, pixel & 255);
+        }
+        assertFalse(java.util.Arrays.equals(mono, oldMono));
+        assertFalse(java.util.Arrays.equals(color, oldColor));
+        assertNotEquals((color[0] >> 16) & 255, color[0] & 255);
     }
 
     @Test public void invalidProfileValuesAreRejected() throws Exception {
@@ -57,5 +82,23 @@ public class FilmStockParserTest {
     private static FilmStock read(String text) throws Exception {
         ByteArrayInputStream in = new ByteArrayInputStream(text.getBytes(StandardCharsets.US_ASCII));
         return FilmStock.read("custom.film", in, false);
+    }
+
+    private static FilmStock readBuiltIn(String id) throws Exception {
+        File directory = new File("src/main/assets/films");
+        if (!directory.isDirectory()) directory = new File("app/src/main/assets/films");
+        FileInputStream in = new FileInputStream(new File(directory, id + ".film"));
+        try {
+            return FilmStock.read(id + ".film", in, true);
+        } finally {
+            in.close();
+        }
+    }
+
+    private static int[] develop(FilmStock stock, int[] source) {
+        int[] output = new int[source.length];
+        new FilmLook(stock, DevelopSettings.forStock(stock), 9, 16, 16)
+            .process(source, 16, 16, 0, 16, output, 0);
+        return output;
     }
 }

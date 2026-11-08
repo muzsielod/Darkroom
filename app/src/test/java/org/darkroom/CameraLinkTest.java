@@ -41,12 +41,12 @@ public class CameraLinkTest {
     }
 
     @Test public void allBuiltInFilmsUseTheirOwnCameraMappings() throws Exception {
-        String[] ids = { "gold200", "colorplus200", "portra400", "vista100", "cine800t", "tmax400" };
-        int[] styles = { 1, 1, 4, 3, 3, 6 };
-        int[] temperatures = { 56, 55, 55, 56, 40, 0 };
+        String[] ids = { "gold200", "colorplus200", "portra400", "vista100", "cine800t", "tmax400", "hp5plus400", "ultramax400" };
+        int[] styles = { 1, 1, 4, 3, 3, 6, 6, 1 };
+        int[] temperatures = { 56, 55, 55, 56, 40, 0, 0, 55 };
         for (int i = 0; i < ids.length; i++) {
             Fake f = new Fake();
-            CameraLink.apply(f, ids[i], i == ids.length - 1);
+            CameraLink.apply(f, ids[i], styles[i] == 6);
             assertEquals(ids[i], styles[i], f.read(0x01070175));
             assertEquals(ids[i], 0, f.read(0x010706f1));
             assertEquals(ids[i], 0, f.read(0x01070178));
@@ -64,9 +64,9 @@ public class CameraLinkTest {
     }
 
     @Test public void mismatchedMonochromeFlagIsRejectedBeforeWrites() throws Exception {
-        for (String id : new String[] { "tmax400", "portra400" }) {
+        for (String id : new String[] { "tmax400", "hp5plus400", "portra400", "ultramax400" }) {
             Fake f = new Fake();
-            try { CameraLink.apply(f, id, "portra400".equals(id)); fail(); }
+            try { CameraLink.apply(f, id, "portra400".equals(id) || "ultramax400".equals(id)); fail(); }
             catch (CameraLink.Failure expected) { assertEquals(0, f.writes); }
         }
     }

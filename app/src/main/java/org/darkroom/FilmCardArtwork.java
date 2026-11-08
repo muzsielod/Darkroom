@@ -15,7 +15,8 @@ final class FilmCardArtwork {
     boolean draw(Canvas canvas, String art, float left, float top, float right, float bottom) {
         if (!"gold200".equals(art) && !"tmax400".equals(art) && !"portra400".equals(art)
                 && !"cine800t".equals(art) && !"colorplus200".equals(art)
-                && !"vista100".equals(art)) return false;
+                && !"vista100".equals(art) && !"hp5plus400".equals(art)
+                && !"ultramax400".equals(art)) return false;
         canvas.save();
         canvas.clipRect(left, top, right, bottom);
         canvas.translate(left, top);
@@ -53,6 +54,16 @@ final class FilmCardArtwork {
             polygon(canvas, 0xFFDB8A52, 0, 52, 28, 35, 56, 60, 0, 60);
             polygon(canvas, 0xFF7D9B7E, 31, 60, 70, 29, 100, 49, 100, 60);
             rect(canvas, 0xFFC36548, 75, 12, 88, 20);
+        } else if ("hp5plus400".equals(art)) {
+            background(canvas, 0xFFE0E2DD);
+            circle(canvas, 0xFFF4F4EF, 71, 16, 11);
+            polygon(canvas, 0xFF9CA29D, 0, 49, 28, 27, 55, 52, 73, 33, 100, 54, 100, 60, 0, 60);
+            polygon(canvas, 0xFF414B46, 0, 60, 30, 42, 59, 60);
+        } else if ("ultramax400".equals(art)) {
+            background(canvas, 0xFF8CC7D3);
+            circle(canvas, 0xFFFFE598, 75, 16, 11);
+            polygon(canvas, 0xFFDBA14D, 0, 48, 29, 29, 56, 52, 78, 35, 100, 50, 100, 60, 0, 60);
+            polygon(canvas, 0xFF527D62, 0, 60, 29, 43, 58, 60);
         } else {
             background(canvas, 0xFFBFD4C2);
             circle(canvas, 0xFFFFE4B0, 75, 18, 10);
