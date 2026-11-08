@@ -115,35 +115,6 @@ public class MainActivity extends Activity {
                                         else beginDiagnosticSelection(choice == 1);
                                     }
 
-                                    private void showWheelInputDiagnostic() {
-                                        new AlertDialog.Builder(this).setTitle("Experimental wheel input")
-                                            .setMessage("This attempts up to four right/left wheel pairs at 30-second intervals, starting "
-                                                + "15 seconds after Darkroom is minimized. They go to the focused window and may change "
-                                                + "camera settings or trigger actions; the two directions may not cancel. Android may deny "
-                                                + "the request. The test stops on an error, after two minutes, or when you return to Darkroom. "
-                                                + "No photos will be developed and no wake lock is held. Keep the camera attended.")
-                                            .setPositiveButton("Start test", new DialogInterface.OnClickListener() {
-                                                public void onClick(DialogInterface dialog, int which) {
-                                                    try {
-                                                        String path = WheelInputDiagnostic.startTest();
-                                                        Toast.makeText(MainActivity.this, "Wheel test log: " + path, Toast.LENGTH_LONG).show();
-                                                        if (!moveTaskToBack(true)) {
-                                                            WheelInputDiagnostic.stopTest();
-                                                            new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test stopped")
-                                                                .setMessage("Could not minimize Darkroom. No test should be relied on.")
-                                                                .setPositiveButton("OK", null).show();
-                                                        }
-                                                    } catch (IOException e) {
-                                                        new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test unavailable")
-                                                            .setMessage(e.toString()).setPositiveButton("OK", null).show();
-                                                    } catch (SecurityException e) {
-                                                        new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test unavailable")
-                                                            .setMessage(e.toString()).setPositiveButton("OK", null).show();
-                                                    }
-                                                }
-                                            }).setNegativeButton("Cancel", null).show();
-                                    }
-
                                 }).setNegativeButton("Cancel", null).show();
                     }
                 }).setNeutralButton(Prefs.diagnosticLogging(MainActivity.this) ? "Disable logs" : "Enable logs", new DialogInterface.OnClickListener() {
@@ -160,6 +131,35 @@ public class MainActivity extends Activity {
                 }).setNegativeButton("Cancel", null).show();
         }
     };
+    private void showWheelInputDiagnostic() {
+        new AlertDialog.Builder(this).setTitle("Experimental wheel input")
+            .setMessage("This attempts up to four right/left wheel pairs at 30-second intervals, starting "
+                + "15 seconds after Darkroom is minimized. They go to the focused window and may change "
+                + "camera settings or trigger actions; the two directions may not cancel. Android may deny "
+                + "the request. The test stops on an error, after two minutes, or when you return to Darkroom. "
+                + "No photos will be developed and no wake lock is held. Keep the camera attended.")
+            .setPositiveButton("Start test", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    try {
+                        String path = WheelInputDiagnostic.startTest();
+                        Toast.makeText(MainActivity.this, "Wheel test log: " + path, Toast.LENGTH_LONG).show();
+                        if (!moveTaskToBack(true)) {
+                            WheelInputDiagnostic.stopTest();
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test stopped")
+                                .setMessage("Could not minimize Darkroom. No test should be relied on.")
+                                .setPositiveButton("OK", null).show();
+                        }
+                    } catch (IOException e) {
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test unavailable")
+                            .setMessage(e.toString()).setPositiveButton("OK", null).show();
+                    } catch (SecurityException e) {
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test unavailable")
+                            .setMessage(e.toString()).setPositiveButton("OK", null).show();
+                    }
+                }
+            }).setNegativeButton("Cancel", null).show();
+    }
+
     private void showPowerSettingsDiagnostic() {
         String report = PowerSettingsDiagnostic.run();
         String location;
