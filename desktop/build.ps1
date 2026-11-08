@@ -37,7 +37,9 @@ $sources = @(Get-ChildItem (Join-Path $PSScriptRoot 'src') -Recurse -Filter '*.j
 & $javac -encoding UTF-8 -d $classes $sources
 if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed' }
 $icon = Join-Path $Output 'darkroom.ico'
-& $java '-Djava.awt.headless=true' -cp $classes org.darkroom.desktop.CameraIcon (Join-Path $classes 'camera-icon.png') $icon
+$iconSource = Join-Path $PSScriptRoot 'resources\camera-icon.png'
+Copy-Item -LiteralPath $iconSource -Destination (Join-Path $classes 'camera-icon.png')
+& $java '-Djava.awt.headless=true' -cp $classes org.darkroom.desktop.CameraIcon $iconSource $icon
 if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
 $films = Join-Path $classes 'films'
 New-Item -ItemType Directory -Force $films | Out-Null
@@ -57,7 +59,7 @@ $srcDesktop = Join-Path $src 'desktop'
 $srcJava = Join-Path $src 'app\src\main\java\org\darkroom'
 $srcAssets = Join-Path $src 'app\src\main\assets'
 New-Item -ItemType Directory -Force $srcDesktop, $srcJava, $srcAssets | Out-Null
-Copy-Item -Recurse (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'test') -Destination $srcDesktop
+Copy-Item -Recurse (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'test'), (Join-Path $PSScriptRoot 'resources') -Destination $srcDesktop
 Copy-Item -LiteralPath $shared -Destination $srcJava
 Copy-Item -Recurse (Join-Path $root 'app\src\main\assets\films') -Destination $srcAssets
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $src
