@@ -159,6 +159,14 @@ or exit to release it and conserve battery. Manual development holds a wake lock
 the batch. The screen may still turn off and camera power management may override it;
 processing through camera power saving is not guaranteed. A longer camera power-save
 timeout can reduce interruptions, but does not guarantee uninterrupted processing.
+The experimental **Keep screen on (developing)** option in the film options screen
+requests a dim-screen wake lock for each manual or watched development attempt,
+including while the app is minimized. It is off by default and released on completion,
+failure or cancellation; it is not held while waiting between attempts or watching
+idle. This can increase battery use, will not turn an already-dark screen on, and may
+be ignored by Sony firmware. It does not send camera inputs or guarantee that the
+camera stays awake. Diagnostic development tests retain their existing wake-lock
+comparison and do not use this option.
 
 Each development attempt runs in a separate short-lived process. The app waits for
 its result and process exit before starting another photo, so Android can reclaim
