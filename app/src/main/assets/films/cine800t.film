@@ -1,7 +1,7 @@
 # CineStill 800T inspired: cool shadows, subdued colour, grain and warm glow.
-order=4
+order=5
 profileRevision=2
-name=800T
+name=CineStill 800T
 description=Cool cinematic colour, warm lights
 logo=8T
 artwork=cine800t

@@ -1,6 +1,8 @@
+artwork=kodachrome64
+order=13
 profileRevision=2
 # Kodachrome 64 inspired; provisional, not calibrated.
-name=Kodachrome 64
+name=Kodak Kodachrome 64
 description=Warm colour, rich contrast and fine grain
 logo=K64
 accent=B84F36

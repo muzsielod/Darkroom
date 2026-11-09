@@ -1,6 +1,8 @@
+artwork=velvia50
+order=9
 profileRevision=2
 # Fujifilm Velvia 50 inspired; provisional, not calibrated.
-name=Velvia 50
+name=Fujifilm Velvia 50
 description=Rich colour, deep contrast and fine grain
 logo=VEL
 accent=923B8D

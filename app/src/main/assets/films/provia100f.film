@@ -1,6 +1,8 @@
+artwork=provia100f
+order=11
 profileRevision=2
 # Fujifilm Provia 100F inspired; provisional, not calibrated.
-name=Provia 100F
+name=Fujifilm Provia 100F
 description=Clean colour, crisp contrast and fine grain
 logo=PRO
 accent=5F9DB7

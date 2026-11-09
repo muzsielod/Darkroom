@@ -1,6 +1,8 @@
+artwork=cine400d
+order=8
 profileRevision=2
 # CineStill 400D inspired; provisional, not calibrated.
-name=400D
+name=CineStill 400D
 description=Daylight colour, soft highlights and glow
 logo=4D
 accent=E7B75B

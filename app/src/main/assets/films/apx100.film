@@ -1,6 +1,8 @@
+artwork=apx100
+order=21
 profileRevision=2
 # Agfa APX 100 inspired; provisional, not calibrated.
-name=APX 100
+name=AgfaPhoto APX 100
 description=Neutral monochrome, fine grain
 logo=APX
 accent=B5B8B2

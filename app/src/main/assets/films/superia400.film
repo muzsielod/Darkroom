@@ -1,6 +1,8 @@
+artwork=superia400
+order=6
 profileRevision=2
 # Fujifilm Superia X-TRA 400 inspired; provisional, not calibrated.
-name=Superia X-TRA 400
+name=Fujifilm Superia X-TRA 400
 description=Vibrant colour and cool green shadows
 logo=SUP
 accent=55A865

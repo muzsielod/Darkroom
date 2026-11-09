@@ -1,6 +1,8 @@
+artwork=fp4plus125
+order=20
 profileRevision=2
 # Ilford FP4 Plus 125 inspired; provisional, not calibrated.
-name=FP4 Plus 125
+name=Ilford FP4 Plus 125
 description=Smooth black and white, fine grain
 logo=FP4
 accent=CCCAC2

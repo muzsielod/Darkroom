@@ -1,6 +1,8 @@
+artwork=plusx125
+order=22
 profileRevision=2
 # Kodak Plus-X 125 inspired; provisional, not calibrated.
-name=Plus-X 125
+name=Kodak Plus-X 125
 description=Classic monochrome, smooth midtones and fine grain
 logo=PX
 accent=C4C3B9

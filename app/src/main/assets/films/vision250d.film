@@ -1,6 +1,8 @@
+artwork=vision250d
+order=14
 profileRevision=2
 # Kodak Vision3 250D inspired; provisional, not calibrated.
-name=Vision3 250D
+name=Kodak Vision3 250D
 description=Soft daylight colour and gentle highlights
 logo=VD
 accent=D7A35E

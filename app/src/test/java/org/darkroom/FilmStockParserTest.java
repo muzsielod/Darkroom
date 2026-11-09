@@ -102,20 +102,51 @@ public class FilmStockParserTest {
         }
     }
 
-    @Test public void catalogSortsAllFilmsByNameRatherThanProfileOrder() {
+    @Test public void catalogGroupsColourFirstThenSortsByOrderAndName() {
+        FilmStock mono = new FilmStock("m", "Mono", "");
         FilmStock zebra = new FilmStock("z", "zebra", "");
         FilmStock apple = new FilmStock("a", "Apple", "");
         FilmStock appleLower = new FilmStock("b", "apple", "");
+        mono.bw = true;
+        mono.order = 0;
         zebra.order = 1;
-        apple.order = 100;
         java.util.List<FilmStock> films = new java.util.ArrayList<FilmStock>();
+        films.add(mono);
         films.add(zebra);
         films.add(appleLower);
         films.add(apple);
-        FilmCatalog.sortByName(films);
-        assertEquals("a", films.get(0).id);
-        assertEquals("b", films.get(1).id);
-        assertEquals("z", films.get(2).id);
+        FilmCatalog.sortFilms(films);
+        assertEquals("z", films.get(0).id);
+        assertEquals("a", films.get(1).id);
+        assertEquals("b", films.get(2).id);
+        assertEquals("m", films.get(3).id);
+    }
+
+    @Test public void builtInCarouselHasFullNamesArtworkAndCuratedOrder() throws Exception {
+        String[] ids = { "gold200", "portra400", "ultramax400", "colorplus200", "cine800t",
+            "superia400", "ektar100", "cine400d", "velvia50", "pro400h", "provia100f",
+            "lomo800", "kodachrome64", "vision250d", "vista200", "vista100",
+            "hp5plus400", "trix400", "tmax400", "fp4plus125", "apx100", "plusx125" };
+        java.util.List<FilmStock> films = new java.util.ArrayList<FilmStock>();
+        java.util.Set<String> artwork = new java.util.HashSet<String>();
+        for (String id : ids) {
+            FilmStock stock = readBuiltIn(id);
+            assertEquals(id, stock.artwork);
+            assertTrue(id, FilmCardArtwork.supports(stock.artwork));
+            assertTrue(id, artwork.add(stock.artwork));
+            films.add(stock);
+        }
+        java.util.Collections.reverse(films);
+        FilmCatalog.sortFilms(films);
+        for (int i = 0; i < ids.length; i++) {
+            assertEquals(ids[i], films.get(i).id);
+            assertEquals(ids[i], i >= 16, films.get(i).bw);
+            assertTrue(ids[i], films.get(i).name.indexOf(' ') > 0);
+        }
+        assertEquals("CineStill 800T", readBuiltIn("cine800t").name);
+        assertEquals("CineStill 400D", readBuiltIn("cine400d").name);
+        assertFalse(FilmCardArtwork.supports("unknown"));
+        assertFalse(FilmCardArtwork.supports(null));
     }
 
     private static FilmStock read(String text) throws Exception {

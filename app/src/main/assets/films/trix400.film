@@ -1,6 +1,8 @@
+artwork=trix400
+order=18
 profileRevision=2
 # Kodak Tri-X 400 inspired; provisional, not calibrated.
-name=Tri-X 400
+name=Kodak Tri-X 400
 description=Bold black and white with pronounced grain
 logo=TX
 accent=AAA9A0

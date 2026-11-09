@@ -1,6 +1,8 @@
+artwork=ektar100
+order=7
 profileRevision=2
 # Kodak Ektar 100 inspired; provisional, not calibrated.
-name=Ektar 100
+name=Kodak Ektar 100
 description=Vivid warm colour and fine grain
 logo=E
 accent=C95744

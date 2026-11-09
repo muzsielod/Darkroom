@@ -235,9 +235,10 @@ that Sony saw a physical wheel movement or reset its power-saving timer.
 Built-in profiles are in `app/src/main/assets/films`. To add a profile without
 recompiling, place a lowercase `.film` properties file in `Darkroom/films` under the
 external-storage root. Its filename is its ID; an ID matching a built-in replaces it.
-Film names, including custom profiles, are sorted alphabetically without regard to
-case; the legacy `order` property does not change their display order. Built-in IDs
-are the filenames in the assets folder. Custom files and the `.film` extension
+The carousel shows color films first, then black-and-white films. Within each group,
+films are sorted by `order` (lower first), then by name; custom films default to
+order 100. Built-in ordering is an approximate popularity-based selection, not a
+measured ranking. Built-in IDs are the filenames in the assets folder. Custom files and the `.film` extension
 have not been verified on the A7's card interface. Profiles are cached for the app
 process; restart it to reload changes. Invalid profiles are skipped and logged.
 
