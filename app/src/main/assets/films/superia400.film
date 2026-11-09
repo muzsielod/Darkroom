@@ -1,3 +1,4 @@
+profileRevision=2
 # Fujifilm Superia X-TRA 400 inspired; provisional, not calibrated.
 name=Superia X-TRA 400
 description=Vibrant colour and cool green shadows
@@ -18,3 +19,11 @@ highG=0.004
 grain=0.50
 grainSize=1
 halation=0.18
+halationRadius=0.03
+halationR=1.0
+halationG=0.35
+halationB=0.15
+mixBR=0.02
+mixGB=0.05
+satHigh=-0.15
+grainColor=0.5

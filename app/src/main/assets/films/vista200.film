@@ -1,3 +1,4 @@
+profileRevision=2
 # Agfa Vista 200 inspired; provisional, not calibrated.
 name=Vista 200
 description=Soft warm colour, moderate grain
@@ -20,3 +21,10 @@ highB=-0.004
 grain=0.40
 grainSize=1
 halation=0.22
+halationRadius=0.035
+halationR=1.0
+halationG=0.4
+halationB=0.12
+mixGR=0.03
+satHigh=-0.15
+grainColor=0.4

@@ -140,4 +140,67 @@ public class FilmStockParserTest {
             .process(source, 16, 16, 0, 16, output, 0);
         return output;
     }
-}
+
+    @Test public void filmsWithoutHalationSkipTheGlowPass() throws Exception {
+        for (String id : new String[] { "tmax400", "hp5plus400", "kodachrome64", "velvia50", "provia100f", "ektar100" }) {
+            FilmStock stock = readBuiltIn(id);
+            assertEquals(id, 0, DevelopSettings.forStock(stock).halation);
+            assertFalse(id, new FilmLook(stock, DevelopSettings.forStock(stock), 1, 8, 8).wantsGlow());
+        }
+        FilmStock cine = readBuiltIn("cine800t");
+        assertTrue(new FilmLook(cine, DevelopSettings.forStock(cine), 1, 8, 8).wantsGlow());
+    }
+
+    @Test public void colourMixShiftsHueAndKeepsGreyNeutral() {
+        FilmStock plain = new FilmStock("a", "A", "");
+        FilmStock mixed = new FilmStock("b", "B", "");
+        mixed.mixGR = 0.2;
+        DevelopSettings s = new DevelopSettings();
+        s.grain = 0;
+        int[] green = { 0xff40a040 }, grey = { 0xff808080 }, a = new int[1], b = new int[1], g = new int[1];
+        new FilmLook(plain, s, 1, 1, 1).process(green, 1, 1, 0, 1, a, 0);
+        new FilmLook(mixed, s, 1, 1, 1).process(green, 1, 1, 0, 1, b, 0);
+        assertTrue(((b[0] >> 16) & 255) > ((a[0] >> 16) & 255));
+        new FilmLook(mixed, s, 1, 1, 1).process(grey, 1, 1, 0, 1, g, 0);
+        assertEquals((g[0] >> 16) & 255, g[0] & 255);
+    }
+
+    @Test public void highlightSaturationRollOffDesaturatesBrightColour() {
+        FilmStock plain = new FilmStock("a", "A", "");
+        FilmStock rolled = new FilmStock("b", "B", "");
+        rolled.satHigh = -1;
+        DevelopSettings s = new DevelopSettings();
+        s.grain = 0;
+        int[] bright = { 0xffffe0b0 }, a = new int[1], b = new int[1];
+        new FilmLook(plain, s, 1, 1, 1).process(bright, 1, 1, 0, 1, a, 0);
+        new FilmLook(rolled, s, 1, 1, 1).process(bright, 1, 1, 0, 1, b, 0);
+        assertTrue((b[0] >> 16 & 255) - (b[0] & 255) < (a[0] >> 16 & 255) - (a[0] & 255));
+    }
+
+    @Test public void colouredGrainDiffersPerChannelButMonoGrainDoesNot() {
+        FilmStock mono = new FilmStock("a", "A", "");
+        FilmStock coloured = new FilmStock("b", "B", "");
+        coloured.grainColor = 1;
+        DevelopSettings s = new DevelopSettings();
+        s.grain = 100;
+        int[] flat = new int[64 * 64];
+        java.util.Arrays.fill(flat, 0xff808080);
+        int[] m = new int[flat.length], c = new int[flat.length];
+        new FilmLook(mono, s, 1, 64, 64).process(flat, 64, 64, 0, 64, m, 0);
+        new FilmLook(coloured, s, 1, 64, 64).process(flat, 64, 64, 0, 64, c, 0);
+        boolean colourDiffers = false;
+        for (int i = 0; i < m.length; i++) {
+            assertEquals((m[i] >> 16) & 255, m[i] & 255);
+            if (((c[i] >> 16) & 255) != (c[i] & 255)) colourDiffers = true;
+        }
+        assertTrue(colourDiffers);
+    }
+
+    @Test public void haloTintAndRadiusParse() throws Exception {
+        FilmStock stock = read("name=H\nhalationRadius=0.05\nhalationR=1\nhalationG=0.2\nhalationB=0\nmixGR=0.04\nsatHigh=-0.2\ngrainColor=0.5\n");
+        assertEquals(0.05, stock.halationRadius, 0.0001);
+        assertEquals(0.2, stock.halationG, 0.0001);
+        assertEquals(0.04, stock.mixGR, 0.0001);
+        assertEquals(-0.2, stock.satHigh, 0.0001);
+        assertEquals(0.5, stock.grainColor, 0.0001);
+    }}

@@ -16,6 +16,9 @@ final class WorkerJob {
         b.putDoubleArray("film", new double[] { f.contrast, f.black, f.white, f.sat,
             f.gammaR, f.gammaG, f.gammaB, f.shadowR, f.shadowG, f.shadowB,
             f.highR, f.highG, f.highB, f.grain, f.halation });
+        b.putDoubleArray("look", new double[] { f.mixRG, f.mixRB, f.mixGR, f.mixGB, f.mixBR, f.mixBG,
+            f.satShadow, f.satHigh, f.grainFloor, f.grainColor, f.halationRadius,
+            f.halationR, f.halationG, f.halationB });
         b.putBoolean("bw", f.bw); b.putInt("grainSize", f.grainSize);
         b.putInt("revision", f.profileRevision);
         b.putIntArray("settings", new int[] { s.highlightTone, s.shadowTone, s.grain,
@@ -33,6 +36,11 @@ final class WorkerJob {
         f.gammaR=a[4]; f.gammaG=a[5]; f.gammaB=a[6];
         f.shadowR=a[7]; f.shadowG=a[8]; f.shadowB=a[9];
         f.highR=a[10]; f.highG=a[11]; f.highB=a[12]; f.grain=a[13]; f.halation=a[14];
+        double[] l = b.getDoubleArray("look");
+        if (l == null || l.length != 14) throw new IllegalArgumentException("Invalid film look snapshot");
+        f.mixRG=l[0]; f.mixRB=l[1]; f.mixGR=l[2]; f.mixGB=l[3]; f.mixBR=l[4]; f.mixBG=l[5];
+        f.satShadow=l[6]; f.satHigh=l[7]; f.grainFloor=l[8]; f.grainColor=l[9]; f.halationRadius=l[10];
+        f.halationR=l[11]; f.halationG=l[12]; f.halationB=l[13];
         f.bw=b.getBoolean("bw"); f.grainSize=b.getInt("grainSize");
         f.profileRevision=b.getInt("revision");
         return f;

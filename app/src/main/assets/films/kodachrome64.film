@@ -1,3 +1,4 @@
+profileRevision=2
 # Kodachrome 64 inspired; provisional, not calibrated.
 name=Kodachrome 64
 description=Warm colour, rich contrast and fine grain
@@ -17,4 +18,8 @@ highG=0.005
 highB=-0.006
 grain=0.20
 grainSize=1
-halation=0.05
+halation=0
+mixRG=-0.02
+mixGR=0.03
+satHigh=-0.15
+grainColor=0.1

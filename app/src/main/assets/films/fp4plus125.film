@@ -1,3 +1,4 @@
+profileRevision=2
 # Ilford FP4 Plus 125 inspired; provisional, not calibrated.
 name=FP4 Plus 125
 description=Smooth black and white, fine grain
@@ -11,4 +12,4 @@ white=1.00
 sat=0
 grain=0.28
 grainSize=1
-halation=0.05
+halation=0

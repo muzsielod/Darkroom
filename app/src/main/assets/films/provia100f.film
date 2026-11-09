@@ -1,3 +1,4 @@
+profileRevision=2
 # Fujifilm Provia 100F inspired; provisional, not calibrated.
 name=Provia 100F
 description=Clean colour, crisp contrast and fine grain
@@ -14,4 +15,7 @@ gammaB=0.99
 shadowB=0.004
 grain=0.20
 grainSize=1
-halation=0.05
+halation=0
+mixGR=0.01
+satHigh=-0.05
+grainColor=0.15

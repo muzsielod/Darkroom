@@ -50,6 +50,15 @@ public class FilmStock {
         s.bw = "true".equalsIgnoreCase(p.getProperty("bw", "false").trim());
         s.grain = num(p, "grain", s.grain); s.grainSize = (int) num(p, "grainSize", s.grainSize);
         s.halation = num(p, "halation", s.halation);
+        s.mixRG = num(p, "mixRG", 0); s.mixRB = num(p, "mixRB", 0); s.mixGR = num(p, "mixGR", 0);
+        s.mixGB = num(p, "mixGB", 0); s.mixBR = num(p, "mixBR", 0); s.mixBG = num(p, "mixBG", 0);
+        s.satShadow = num(p, "satShadow", 0); s.satHigh = num(p, "satHigh", 0);
+        s.grainFloor = Math.max(0, Math.min(1, num(p, "grainFloor", s.grainFloor)));
+        s.grainColor = Math.max(0, Math.min(1, num(p, "grainColor", 0)));
+        s.halationRadius = Math.max(0.005, Math.min(0.08, num(p, "halationRadius", s.halationRadius)));
+        s.halationR = Math.max(0, Math.min(1, num(p, "halationR", s.halationR)));
+        s.halationG = Math.max(0, Math.min(1, num(p, "halationG", s.halationG)));
+        s.halationB = Math.max(0, Math.min(1, num(p, "halationB", s.halationB)));
         double revision = num(p, "profileRevision", 1);
         if (Double.isNaN(revision) || Double.isInfinite(revision)
                 || revision < 1 || revision > Integer.MAX_VALUE || revision != Math.floor(revision)) {

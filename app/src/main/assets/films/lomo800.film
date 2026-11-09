@@ -1,3 +1,4 @@
+profileRevision=2
 # Lomography Color Negative 800 inspired; provisional, not calibrated.
 name=Lomography Color Negative 800
 description=Warm, rich colour and visible grain
@@ -19,3 +20,11 @@ highB=-0.008
 grain=0.65
 grainSize=2
 halation=0.30
+halationRadius=0.04
+halationR=1.0
+halationG=0.3
+halationB=0.15
+mixBR=0.03
+mixGB=0.03
+satHigh=-0.1
+grainColor=0.6

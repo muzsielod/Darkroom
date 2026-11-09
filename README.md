@@ -259,6 +259,14 @@ gammaB=1.06
 grain=0.35
 grainSize=1
 halation=0.30
+# optional (all default to neutral)
+mixGR=0.03
+satHigh=-0.2
+grainColor=0.3
+halationRadius=0.035
+halationR=1.0
+halationG=0.4
+halationB=0.12
 ```
 
 Contrast and saturation use 1 for neutral; black and white define the tone range.
@@ -267,6 +275,16 @@ profiles default to 0. Grain and halation set base strengths; their initial slid
 values are the strengths multiplied by 50 and 10 respectively, rounded and clamped.
 Set `bw=true` for monochrome. An optional `artwork` can name a built-in illustration;
 otherwise the `logo` badge is shown.
+
+Optional colour keys: `mixRG`, `mixRB`, `mixGR`, `mixGB`, `mixBR` and `mixBG` mix a share of one
+channel into another (for example `mixGR=0.03` adds red to green for yellower greens; use small
+values, rows keep their total). `satShadow` and `satHigh` (-1 to 1) change saturation in shadows and
+highlights. `grainFloor` (0-1, default 0.125) is how much grain remains in shadows and highlights, and
+`grainColor` (0-1) blends mono grain into independent per-channel grain. `halationRadius` (share of
+image width, 0.005-0.08), `halationR`, `halationG` and `halationB` (0-1) set the glow size and colour.
+Films with `halation=0` (the B&W stocks, Kodachrome, Velvia, Provia and Ektar) skip the halation pass
+entirely, which makes them develop faster. Bump `profileRevision` when changing a profile so saved
+per-film adjustments reset.
 
 New built-in films need an explicit, tested mapping in `CameraLink.java`, including
 the B&W/color distinction; update the mapping table and tests. Unmapped films fail

@@ -1,6 +1,6 @@
 # Agfa Vista 100 inspired: soft colour, gentle warmth and fine grain.
 order=6
-profileRevision=1
+profileRevision=2
 name=Vista 100
 description=Soft colour, gentle warmth, fine grain
 logo=V
@@ -23,3 +23,10 @@ highB=-0.003
 grain=0.30
 grainSize=1
 halation=0.20
+halationRadius=0.035
+halationR=1.0
+halationG=0.4
+halationB=0.12
+mixGR=0.03
+satHigh=-0.15
+grainColor=0.35

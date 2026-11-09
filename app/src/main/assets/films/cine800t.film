@@ -1,6 +1,6 @@
 # CineStill 800T inspired: cool shadows, subdued colour, grain and warm glow.
 order=4
-profileRevision=1
+profileRevision=2
 name=800T
 description=Cool cinematic colour, warm lights
 logo=8T
@@ -23,3 +23,13 @@ highB=0.000
 grain=0.75
 grainSize=1
 halation=0.65
+halationRadius=0.05
+halationR=1.0
+halationG=0.25
+halationB=0.08
+mixGR=0.03
+mixBG=0.04
+satShadow=0.1
+satHigh=-0.25
+grainFloor=0.2
+grainColor=0.5

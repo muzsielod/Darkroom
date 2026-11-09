@@ -1,3 +1,4 @@
+profileRevision=2
 # Fujifilm Pro 400H inspired; provisional, not calibrated.
 name=Pro 400H
 description=Soft pastel colour and cool shadows
@@ -18,3 +19,11 @@ highG=0.006
 grain=0.30
 grainSize=1
 halation=0.15
+halationRadius=0.03
+halationR=1.0
+halationG=0.5
+halationB=0.3
+mixRG=0.01
+mixGB=0.04
+satHigh=-0.2
+grainColor=0.3

@@ -1,3 +1,4 @@
+profileRevision=2
 # Kodak Ektar 100 inspired; provisional, not calibrated.
 name=Ektar 100
 description=Vivid warm colour and fine grain
@@ -16,4 +17,8 @@ highG=0.004
 highB=-0.005
 grain=0.20
 grainSize=1
-halation=0.12
+halation=0
+mixRG=-0.02
+satShadow=0.05
+satHigh=-0.1
+grainColor=0.15
