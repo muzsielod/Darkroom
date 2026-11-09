@@ -23,6 +23,6 @@ halationRadius=0.04
 halationR=1.0
 halationG=0.3
 halationB=0.1
-mixGR=0.02
+mixRG=0.02
 satHigh=-0.2
 grainColor=0.3

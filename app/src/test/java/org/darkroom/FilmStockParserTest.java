@@ -154,7 +154,7 @@ public class FilmStockParserTest {
     @Test public void colourMixShiftsHueAndKeepsGreyNeutral() {
         FilmStock plain = new FilmStock("a", "A", "");
         FilmStock mixed = new FilmStock("b", "B", "");
-        mixed.mixGR = 0.2;
+        mixed.mixRG = 0.2;
         DevelopSettings s = new DevelopSettings();
         s.grain = 0;
         int[] green = { 0xff40a040 }, grey = { 0xff808080 }, a = new int[1], b = new int[1], g = new int[1];

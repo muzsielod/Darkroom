@@ -260,7 +260,7 @@ grain=0.35
 grainSize=1
 halation=0.30
 # optional (all default to neutral)
-mixGR=0.03
+mixRG=0.03
 satHigh=-0.2
 grainColor=0.3
 halationRadius=0.035
@@ -276,8 +276,7 @@ values are the strengths multiplied by 50 and 10 respectively, rounded and clamp
 Set `bw=true` for monochrome. An optional `artwork` can name a built-in illustration;
 otherwise the `logo` badge is shown.
 
-Optional colour keys: `mixRG`, `mixRB`, `mixGR`, `mixGB`, `mixBR` and `mixBG` mix a share of one
-channel into another (for example `mixGR=0.03` adds red to green for yellower greens; use small
+Optional colour keys: `mixRG`, `mixRB`, `mixGR`, `mixGB`, `mixBR` and `mixBG` mix a share of the second channel into the first (for example `mixRG=0.03` adds green into red for yellower greens; use small
 values, rows keep their total). `satShadow` and `satHigh` (-1 to 1) change saturation in shadows and
 highlights. `grainFloor` (0-1, default 0.125) is how much grain remains in shadows and highlights, and
 `grainColor` (0-1) blends mono grain into independent per-channel grain. `halationRadius` (share of
