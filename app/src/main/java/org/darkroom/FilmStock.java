@@ -17,6 +17,12 @@ public class FilmStock {
     public double gammaR = 1.0, gammaG = 1.0, gammaB = 1.0;      // <1 brightens that channel
     public double shadowR, shadowG, shadowB;                       // tint added in shadows (0..1 scale)
     public double highR, highG, highB;                             // tint added in highlights
+    public double mixRG, mixRB, mixGR, mixGB, mixBR, mixBG;        // share of one channel mixed into another
+    public double satShadow, satHigh;                              // saturation change in shadows/highlights (-1..1)
+    public double grainFloor = 0.125;                              // grain left in shadows/highlights (0..1)
+    public double grainColor;                                      // 0 mono grain .. 1 independent per-channel grain
+    public double halationRadius = 0.033;                          // glow radius as a share of image width
+    public double halationR = 1.0, halationG = 0.35, halationB = 0.10; // glow colour
     public boolean bw;
     public boolean builtIn;
     public double grain = 0.4;       // 0..1 base strength
