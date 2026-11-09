@@ -145,32 +145,33 @@ public class FilmStockParserTest {
             assertTrue(ids[i], films.get(i).name.indexOf(' ') > 0);
         }
 
-        @Test public void newFilmsDevelopWithExpectedModesGrainAndNoHalation() throws Exception {
-            int[] pixels = new int[256];
-            java.util.Arrays.fill(pixels, 0xffc08040);
-            String[] ids = { "portra160", "portra800", "delta3200", "acros100ii" };
-            for (int i = 0; i < ids.length; i++) {
-                FilmStock stock = readBuiltIn(ids[i]);
-                assertEquals(ids[i], i >= 2, stock.bw);
-                DevelopSettings settings = DevelopSettings.forStock(stock);
-                assertEquals(ids[i], 0, settings.halation);
-                assertFalse(ids[i], new FilmLook(stock, settings, 1, 16, 16).wantsGlow());
-                int[] output = develop(stock, pixels);
-                for (int pixel : output) {
-                    if (stock.bw) {
-                        assertEquals(ids[i], (pixel >> 16) & 255, (pixel >> 8) & 255);
-                        assertEquals(ids[i], (pixel >> 8) & 255, pixel & 255);
-                    }
-                }
-                if (!stock.bw) assertNotEquals(ids[i], (output[0] >> 16) & 255, output[0] & 255);
-            }
-            assertTrue(readBuiltIn("portra800").grain > readBuiltIn("portra160").grain);
-            assertTrue(readBuiltIn("delta3200").grain > readBuiltIn("acros100ii").grain);
-        }
         assertEquals("CineStill 800T", readBuiltIn("cine800t").name);
         assertEquals("CineStill 400D", readBuiltIn("cine400d").name);
         assertFalse(FilmCardArtwork.supports("unknown"));
         assertFalse(FilmCardArtwork.supports(null));
+    }
+
+    @Test public void newFilmsDevelopWithExpectedModesGrainAndNoHalation() throws Exception {
+        int[] pixels = new int[256];
+        java.util.Arrays.fill(pixels, 0xffc08040);
+        String[] ids = { "portra160", "portra800", "delta3200", "acros100ii" };
+        for (int i = 0; i < ids.length; i++) {
+            FilmStock stock = readBuiltIn(ids[i]);
+            assertEquals(ids[i], i >= 2, stock.bw);
+            DevelopSettings settings = DevelopSettings.forStock(stock);
+            assertEquals(ids[i], 0, settings.halation);
+            assertFalse(ids[i], new FilmLook(stock, settings, 1, 16, 16).wantsGlow());
+            int[] output = develop(stock, pixels);
+            for (int pixel : output) {
+                if (stock.bw) {
+                    assertEquals(ids[i], (pixel >> 16) & 255, (pixel >> 8) & 255);
+                    assertEquals(ids[i], (pixel >> 8) & 255, pixel & 255);
+                }
+            }
+            if (!stock.bw) assertNotEquals(ids[i], (output[0] >> 16) & 255, output[0] & 255);
+        }
+        assertTrue(readBuiltIn("portra800").grain > readBuiltIn("portra160").grain);
+        assertTrue(readBuiltIn("delta3200").grain > readBuiltIn("acros100ii").grain);
     }
 
     private static FilmStock read(String text) throws Exception {
