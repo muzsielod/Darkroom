@@ -88,13 +88,13 @@ changing settings in the camera.
 |---|---|---|
 | Gold 200 | Standard | 5600 K |
 | ColorPlus 200 | Standard | 5500 K |
-| Portra 400 | Portrait | 5500 K |
+| Portra 160, Portra 400, Portra 800 | Portrait | 5500 K |
 | Vista 100 | Neutral | 5600 K |
 | 800T | Neutral | 4000 K |
 | T-Max 400 | B&W | Auto |
 | HP5 Plus 400 | B&W | Auto |
 | UltraMax 400 | Standard | 5500 K |
-| APX 100, FP4 Plus 125, Plus-X 125, Tri-X 400 | B&W | Auto |
+| APX 100, FP4 Plus 125, Plus-X 125, Tri-X 400, Delta 3200, Neopan Acros 100 II | B&W | Auto |
 | Vista 200, 400D, Vision3 250D | Neutral | 5600 K |
 | Pro 400H | Portrait | 5500 K |
 | Provia 100F, Superia X-TRA 400, Velvia 50, Kodachrome 64, Ektar 100, Lomography Color Negative 800 | Standard | 5500 K |

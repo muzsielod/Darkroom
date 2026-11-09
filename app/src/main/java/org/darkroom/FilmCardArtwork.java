@@ -14,7 +14,8 @@ final class FilmCardArtwork {
     private static final String[] ARTWORK_NAMES = { "gold200", "tmax400", "portra400", "cine800t",
         "colorplus200", "vista100", "hp5plus400", "ultramax400", "cine400d", "ektar100",
         "pro400h", "provia100f", "superia400", "velvia50", "vision250d", "lomo800",
-        "kodachrome64", "vista200", "trix400", "fp4plus125", "apx100", "plusx125" };
+        "kodachrome64", "vista200", "trix400", "fp4plus125", "apx100", "plusx125",
+        "portra160", "portra800", "delta3200", "acros100ii" };
 
     static boolean supports(String art) {
         for (String name : ARTWORK_NAMES) if (name.equals(art)) return true;
@@ -46,6 +47,20 @@ final class FilmCardArtwork {
             background(canvas, 0xFFF0D6CA);
             circle(canvas, 0xFFF8E9DB, 75, 15, 13);
             portrait(canvas, 0xFF895A55, 0xFFD7978F, 0xFFE9B39C);
+        } else if ("portra160".equals(art)) {
+            background(canvas, 0xFFF0DED1);
+            circle(canvas, 0xFFFFF1D9, 76, 15, 12);
+            rect(canvas, 0xFFB9C9AF, 0, 46, 100, 60);
+            circle(canvas, 0xFFD4D9BD, 18, 19, 13);
+            circle(canvas, 0xFFC1CEB3, 10, 35, 15);
+            portrait(canvas, 0xFF805C51, 0xFFC8A89B, 0xFFEBC4AD);
+        } else if ("portra800".equals(art)) {
+            background(canvas, 0xFF715C6C);
+            circle(canvas, 0xFFEBB082, 78, 16, 8);
+            rect(canvas, 0xFF4B485B, 0, 44, 100, 60);
+            rect(canvas, 0xFFF3CA8F, 12, 22, 16, 28);
+            rect(canvas, 0xFFDB9084, 82, 34, 87, 40);
+            portrait(canvas, 0xFF4F3E3A, 0xFFB87A77, 0xFFE2AB91);
         } else if ("cine800t".equals(art)) {
             background(canvas, 0xFF193C50);
             circle(canvas, 0xFFE79168, 72, 17, 7);
@@ -178,6 +193,24 @@ final class FilmCardArtwork {
             background(canvas, 0xFFDDDCD5);
             circle(canvas, 0xFFF0EFEA, 78, 14, 10);
             portrait(canvas, 0xFF555450, 0xFF93928D, 0xFFC9C6BD);
+        } else if ("delta3200".equals(art)) {
+            background(canvas, 0xFF555B5B);
+            circle(canvas, 0xFFE2E2D9, 76, 14, 8);
+            rect(canvas, 0xFF2D3233, 0, 44, 100, 60);
+            rect(canvas, 0xFF3B4142, 8, 21, 29, 48);
+            rect(canvas, 0xFF454A49, 35, 15, 59, 48);
+            rect(canvas, 0xFF323838, 67, 25, 92, 48);
+            rect(canvas, 0xFFC2C4BA, 15, 28, 19, 33);
+            rect(canvas, 0xFFE4E3D8, 42, 22, 47, 28);
+            circle(canvas, 0xFF171B1C, 57, 41, 4);
+            rect(canvas, 0xFF171B1C, 54, 44, 60, 58);
+        } else if ("acros100ii".equals(art)) {
+            background(canvas, 0xFFDADDD8);
+            circle(canvas, 0xFFF2F2EC, 76, 14, 9);
+            polygon(canvas, 0xFF959D99, 0, 47, 29, 15, 59, 47, 79, 27, 100, 47, 100, 60, 0, 60);
+            polygon(canvas, 0xFFEDEEE9, 18, 27, 29, 15, 40, 27, 33, 24, 29, 27, 26, 23);
+            rect(canvas, 0xFF7F908C, 0, 48, 100, 60);
+            polygon(canvas, 0xFFADB9B3, 0, 60, 31, 51, 62, 60);
         } else { // vista100
             background(canvas, 0xFFBFD4C2);
             circle(canvas, 0xFFFFE4B0, 75, 18, 10);

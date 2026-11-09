@@ -40,6 +40,23 @@ public class CameraLinkTest {
         assertEquals(40, f.read(0x01070684));
     }
 
+    @Test public void newFilmsUsePortraitOrMonochromeCameraSettings() throws Exception {
+        for (String id : new String[] { "portra160", "portra800" }) {
+            Fake f = new Fake();
+            CameraLink.apply(f, id, false);
+            assertEquals(id, 4, f.read(0x01070175));
+            assertEquals(id, 55, f.read(0x01070018));
+            assertEquals(id, 55, f.read(0x01070684));
+        }
+        for (String id : new String[] { "delta3200", "acros100ii" }) {
+            Fake f = new Fake();
+            CameraLink.apply(f, id, true);
+            assertEquals(id, 6, f.read(0x01070175));
+            assertEquals(id, 1, f.read(0x01070019));
+            assertFalse(id, f.data.containsKey(0x01070018));
+        }
+    }
+
     @Test public void allBuiltInFilmsUseTheirOwnCameraMappings() throws Exception {
         String[] ids = { "gold200", "colorplus200", "portra400", "vista100", "cine800t", "tmax400", "hp5plus400", "ultramax400" };
         int[] styles = { 1, 1, 4, 3, 3, 6, 6, 1 };
