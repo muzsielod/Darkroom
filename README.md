@@ -261,7 +261,7 @@ values, rows keep their total). `satShadow` and `satHigh` (-1 to 1) change satur
 highlights. `grainFloor` (0-1, default 0.125) is how much grain remains in shadows and highlights, and
 `grainColor` (0-1) blends mono grain into independent per-channel grain. `halationRadius` (share of
 image width, 0.005-0.08), `halationR`, `halationG` and `halationB` (0-1) set the glow size and colour.
-Films with `halation=0` (the B&W stocks, Kodachrome, Velvia, Provia and Ektar) skip the halation pass
+Films with `halation=0` (including the B&W stocks, Vista, Kodachrome, Velvia, Provia and Ektar) skip the halation pass
 entirely, which makes them develop faster. Bump `profileRevision` when changing a profile so saved
 per-film adjustments reset.
 

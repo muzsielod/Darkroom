@@ -1,6 +1,6 @@
 artwork=vista200
 order=17
-profileRevision=2
+profileRevision=3
 # Agfa Vista 200 inspired; provisional, not calibrated.
 name=Agfa Vista 200
 description=Soft warm colour, moderate grain
@@ -10,7 +10,7 @@ contrast=1.03
 highlightRolloff=25
 black=0.025
 white=0.99
-sat=1.06
+sat=1.02
 gammaR=0.98
 gammaG=0.995
 gammaB=1.025
@@ -22,7 +22,7 @@ highG=0.004
 highB=-0.004
 grain=0.40
 grainSize=1
-halation=0.22
+halation=0
 halationRadius=0.035
 halationR=1.0
 halationG=0.4

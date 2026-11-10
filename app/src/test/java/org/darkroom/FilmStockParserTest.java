@@ -198,13 +198,27 @@ public class FilmStockParserTest {
     }
 
     @Test public void filmsWithoutHalationSkipTheGlowPass() throws Exception {
-        for (String id : new String[] { "tmax400", "hp5plus400", "kodachrome64", "velvia50", "provia100f", "ektar100" }) {
+        for (String id : new String[] { "tmax400", "hp5plus400", "apx100", "vista100",
+                "vista200", "kodachrome64", "velvia50", "provia100f", "ektar100" }) {
             FilmStock stock = readBuiltIn(id);
             assertEquals(id, 0, DevelopSettings.forStock(stock).halation);
             assertFalse(id, new FilmLook(stock, DevelopSettings.forStock(stock), 1, 8, 8).wantsGlow());
         }
         FilmStock cine = readBuiltIn("cine800t");
         assertTrue(new FilmLook(cine, DevelopSettings.forStock(cine), 1, 8, 8).wantsGlow());
+        FilmStock daylight = readBuiltIn("cine400d");
+        assertTrue(new FilmLook(daylight, DevelopSettings.forStock(daylight), 1, 8, 8).wantsGlow());
+    }
+
+    @Test public void referenceTunedProfilesUseNewRevisionAndStayDistinct() throws Exception {
+        for (String id : new String[] { "cine800t", "cine400d", "apx100", "vista100", "vista200" })
+            assertEquals(id, 3, readBuiltIn(id).profileRevision);
+        int[] source = new int[256];
+        java.util.Arrays.fill(source, 0xffb08050);
+        assertFalse(java.util.Arrays.equals(develop(readBuiltIn("vista100"), source),
+            develop(readBuiltIn("vista200"), source)));
+        assertFalse(java.util.Arrays.equals(develop(readBuiltIn("cine400d"), source),
+            develop(readBuiltIn("cine800t"), source)));
     }
 
     @Test public void colourMixShiftsHueAndKeepsGreyNeutral() {
