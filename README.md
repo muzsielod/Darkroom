@@ -13,9 +13,8 @@ problems on the [GitHub issue tracker](https://github.com/muzsielod/Darkroom/iss
 
 ## Compatibility and output
 
-- The camera-settings link supports **Sony ILCE-7 firmware 3.20 only**. Other camera
-  models must turn it off in Options before loading a film. Processing and
-  controls on other Sony Android camera models have not been tested.
+- The read-only Creative Style check supports **Sony ILCE-7 firmware 3.20 only**.
+  Processing and controls on other Sony Android camera models have not been tested.
 - The default output is half resolution; Options can enable full resolution, which
   requires more time and memory. Processing is strip-based and produces JPEG.
 - Output contains a JPEG comment with the film ID, profile revision, slider values
@@ -29,9 +28,8 @@ problems on the [GitHub issue tracker](https://github.com/muzsielod/Darkroom/iss
 
 1. Install the APK using [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE)
    and a computer; check that the camera is supported by the installer.
-2. Set the camera to JPEG or RAW+JPEG. On first use, check Options: the camera-settings
-   link is enabled by default when no preference has been saved. Disable it if the
-   camera is not an ILCE-7 on firmware 3.20.
+2. Set the camera to JPEG or RAW+JPEG. Choose your camera's white balance and Creative
+   Style yourself; Darkroom does not change them.
 3. Choose a film with left/right and press Centre to load it and start watching.
    Minimize Darkroom, then take JPEG photographs. New photos in DCIM are developed
    automatically; existing files are ignored at the start of a watch session.
@@ -77,41 +75,22 @@ tag may not be exposed; DateTime may reflect an edit rather than capture. If nei
 valid date is available, development fails with a message rather than inventing a time.
 The imprint follows the stored pixel orientation; Darkroom does not rotate portrait photos.
 
-## Camera-settings link
+## Camera settings and color films
 
-When enabled, loading a built-in film applies the mapping below; manually checking
-the box also applies the selected film immediately. A saved preference, including off,
-is preserved on upgrades. Stop watching and load the film again to reapply it after
-changing settings in the camera.
+Darkroom does not change Creative Style, white balance, Picture Effect, or their
+camera adjustments. Earlier versions may have changed them; this upgrade does not
+restore their old values. Check the camera menus and choose the settings you want.
+Camera settings still affect the source JPEG, so developed results can vary; use
+RAW+JPEG to keep the RAW file as well.
 
-| Film | Creative Style | White balance |
-|---|---|---|
-| Gold 200 | Standard | 5600 K |
-| ColorPlus 200 | Standard | 5500 K |
-| Portra 160, Portra 400, Portra 800 | Portrait | 5500 K |
-| Vista 100 | Neutral | 5600 K |
-| 800T | Neutral | 4000 K |
-| T-Max 400 | B&W | Auto |
-| HP5 Plus 400 | B&W | Auto |
-| UltraMax 400 | Standard | 5500 K |
-| APX 100, FP4 Plus 125, Plus-X 125, Tri-X 400, Delta 3200, Neopan Acros 100 II | B&W | Auto |
-| Vista 200, 400D, Vision3 250D | Neutral | 5600 K |
-| Pro 400H | Portrait | 5500 K |
-| Provia 100F, Superia X-TRA 400, Velvia 50, Kodachrome 64, Ektar 100, Lomography Color Negative 800 | Standard | 5500 K |
-
-These settings are subjective, uncalibrated starting points. Fixed white balance can
-produce strong casts under different lighting. The link clears Picture Effect and
-sets camera contrast, saturation and sharpness to neutral, but does not reset existing
-white-balance fine adjustments. It does not change exposure, focus, file quality or
-RAW files. Darkroom's processing code remains the same, but the result depends on the
-camera JPEG. Disabling the link does not restore prior camera settings.
-
-The Neutral and Portrait styles and newer temperature values have not been verified
-on the A7 by this project. A successful store readback does not guarantee the camera
-applies a setting. A write can fail partway through; Darkroom attempts rollback and
-reports failures, but cannot guarantee restoration, especially after power loss.
-Check camera menus and test before important use. Custom film files cannot write
-camera settings.
+While watching with a color film, Darkroom periodically reads Creative Style in
+the background and warns on the watching screen and briefly via a system message
+if it detects B&W. It also warns if the setting cannot be checked. The read-only
+check is limited to ILCE-7 firmware 3.20 and has not been verified on camera.
+It is advisory: it does not detect every Picture Effect or determine settings used
+for an existing JPEG, and cannot restore color lost in a monochrome JPEG. Manual
+development does not check the current camera style. Choose a color Creative Style
+and check Picture Effect before shooting when using a color film.
 
 ## Processing and recovery
 
@@ -286,9 +265,7 @@ Films with `halation=0` (the B&W stocks, Kodachrome, Velvia, Provia and Ektar) s
 entirely, which makes them develop faster. Bump `profileRevision` when changing a profile so saved
 per-film adjustments reset.
 
-New built-in films need an explicit, tested mapping in `CameraLink.java`, including
-the B&W/color distinction; update the mapping table and tests. Unmapped films fail
-closed when the link is enabled. Creative Style byte values are documented by
+Creative Style byte values used by the read-only warning are documented by
 [Recipe Lab](https://github.com/voxivoid/recipe-lab-sony-pmca/blob/main/src/com/voxivoid/recipelab/Recipes.java);
 model-specific support still needs camera verification.
 

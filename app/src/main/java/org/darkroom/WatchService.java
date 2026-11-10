@@ -15,6 +15,7 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
@@ -40,6 +41,7 @@ public class WatchService extends Service {
     public static volatile String lastError = "";
     public static volatile String info = "";
     public static volatile String diagnostic = "";
+    public static volatile String styleWarning = "";
     public static volatile int done, percent, pendingCount;
     public static volatile int busyIndex, busyTotal;
     public static volatile boolean busy;
@@ -65,6 +67,7 @@ public class WatchService extends Service {
     private long dcimUnreadableSince = -1;
     private volatile boolean stop;
     private Thread worker;
+    private Thread styleMonitor;
     private PendingPhotos journal;
     private volatile DiagnosticLog watchLog;
 
@@ -78,6 +81,7 @@ public class WatchService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
         running = true; stop = false; done = 0; percent = 0; last = ""; lastError = ""; info = "";
+        styleWarning = "";
         busy = false; busyIndex = 0; busyTotal = 0;
         SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
         diagnostic = diagnostics.getString("active", "");
@@ -127,9 +131,49 @@ public class WatchService extends Service {
         scan(true); // everything already on the card is ignored
         if (stop) return START_NOT_STICKY;
         h.postDelayed(poll, POLL_MS);
+        startStyleMonitor();
         worker = new Thread(new Runnable() { public void run() { work(); } });
         worker.start();
         return START_STICKY;
+    }
+
+    private void startStyleMonitor() {
+        final boolean bw = Prefs.stock(this).bw;
+        if (bw) return;
+        styleWarning = "Checking camera Creative Style...";
+        styleMonitor = new Thread(new Runnable() {
+            public void run() {
+                while (!stop && !Thread.currentThread().isInterrupted()) {
+                    int style = CameraStyle.UNKNOWN;
+                    try {
+                        style = CameraStyle.read(CameraStore.open());
+                    } catch (CameraStore.Failure e) {
+                        Log.w("Darkroom", "Creative Style check failed: " + e.getMessage());
+                    } catch (RuntimeException e) {
+                        Log.w("Darkroom", "Creative Style check failed", e);
+                    } catch (LinkageError e) {
+                        Log.w("Darkroom", "Creative Style check failed", e);
+                    }
+                    final String warning = CameraStyle.warning(bw, style);
+                    h.post(new Runnable() {
+                        public void run() {
+                            if (stop) return;
+                            boolean changed = !warning.equals(styleWarning);
+                            styleWarning = warning;
+                            if (changed && warning.length() > 0)
+                                Toast.makeText(WatchService.this, warning, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                    try {
+                        Thread.sleep(30000);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            }
+        }, "darkroom-style-check");
+        styleMonitor.setDaemon(true);
+        styleMonitor.start();
     }
 
     private List<File> dirs() {
@@ -495,6 +539,8 @@ public class WatchService extends Service {
             }
         }
         if (worker != null) worker.interrupt();
+        if (styleMonitor != null) styleMonitor.interrupt();
+        styleWarning = "";
         status = "";
         super.onDestroy();
     }

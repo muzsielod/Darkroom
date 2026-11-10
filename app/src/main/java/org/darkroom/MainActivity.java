@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7
     };
-    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back, R.id.fullres, R.id.camera_link, R.id.date_imprint };
+    private static final int[] SETTING_ACTIONS = { R.id.start, R.id.back, R.id.fullres, R.id.date_imprint };
     private static final int[] BROWSE_ACTIONS = { R.id.next, R.id.view_photos, R.id.back };
     private static final int[] SLIDER_IDS = { R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7 };
     private static final int[] SLIDER_LABEL_IDS = { R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7 };
@@ -516,28 +516,6 @@ public class MainActivity extends Activity {
         cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton c, boolean v) { Prefs.setFullRes(MainActivity.this, v); }
         });
-        CheckBox cameraLink = (CheckBox) findViewById(R.id.camera_link);
-        cameraLink.setChecked(Prefs.cameraLink(this));
-        cameraLink.setFocusableInTouchMode(true);
-        cameraLink.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton c, boolean v) {
-                try {
-                    if (v) applyCameraLink();
-                    Prefs.setCameraLink(MainActivity.this, v);
-                } catch (CameraLink.Failure e) {
-                    c.setOnCheckedChangeListener(null);
-                    c.setChecked(false);
-                    c.setOnCheckedChangeListener(this);
-                    showCameraLinkError(e.getMessage());
-                } catch (IllegalStateException e) {
-                    c.setOnCheckedChangeListener(null);
-                    c.setChecked(Prefs.cameraLink(MainActivity.this));
-                    c.setOnCheckedChangeListener(this);
-                    showCameraLinkError(e.getMessage()
-                        + (v ? " Camera settings may already have changed." : ""));
-                }
-            }
-        });
         CheckBox dateImprint = (CheckBox) findViewById(R.id.date_imprint);
         dateImprint.setChecked(Prefs.dateImprint(this));
         dateImprint.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
@@ -869,27 +847,9 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void applyCameraLink() throws CameraLink.Failure {
-        if (!stock.builtIn) throw new CameraLink.Failure("Camera link supports built-in films only.");
-        CameraLink.apply(CameraStore.open(), stock.id, stock.bw);
-    }
-
-    private void showCameraLinkError(String message) {
-        activeDialog = new AlertDialog.Builder(this).setTitle("Camera settings not linked")
-            .setMessage(message).setPositiveButton("OK", null).show();
-    }
-
     private void startWatching() {
         if (WatchService.running && !WatchService.recoveryBlocked) { showWatch(); return; }
         if (showInterruptionIfPresent()) return;
-        if (Prefs.cameraLink(this)) {
-            try {
-                applyCameraLink();
-            } catch (CameraLink.Failure e) {
-                showCameraLinkError(e.getMessage());
-                return;
-            }
-        }
         Prefs.save(this, settings);
         Intent i = new Intent(this, WatchService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
@@ -947,6 +907,7 @@ public class MainActivity extends Activity {
             + (WatchService.last.length() > 0 ? "\nLast: " + WatchService.last : "")
             + (WatchService.lastError.length() > 0 ? "\n" + WatchService.lastError : "")
             + (WatchService.diagnostic.length() > 0 ? "\n" + WatchService.diagnostic : "")
+            + (WatchService.styleWarning.length() > 0 ? "\n" + WatchService.styleWarning : "")
             + (WatchService.info.length() > 0 ? "\n" + WatchService.info : ""));
     }
 
@@ -975,7 +936,8 @@ public class MainActivity extends Activity {
         setContentView(R.layout.screen_browse);
         String shown = dir.equals(root) ? "DCIM"
             : "DCIM" + dir.getAbsolutePath().substring(root.getAbsolutePath().length());
-        ((TextView) findViewById(R.id.path)).setText(shown + "   (" + selected.size() + " selected)");
+        ((TextView) findViewById(R.id.path)).setText(shown + "   (" + selected.size() + " selected)"
+            + (!stock.bw && !diagnosticSelection ? "\nColor film needs color source JPEGs." : ""));
         browseEntries = listEntries();
         browseHasUp = !dir.equals(root);
         List<String> labels = new ArrayList<String>();

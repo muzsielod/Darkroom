@@ -59,8 +59,6 @@ public class Prefs {
 
     public static boolean fullRes(Context c) { return sp(c).getBoolean("fullres", false); }
     public static void setFullRes(Context c, boolean v) { sp(c).edit().putBoolean("fullres", v).commit(); }
-    public static boolean cameraLink(Context c) { return cameraLink(sp(c)); }
-    static boolean cameraLink(SharedPreferences p) { return p.getBoolean("cameraLink", true); }
     public static boolean dateImprint(Context c) { return dateImprint(sp(c)); }
     static boolean dateImprint(SharedPreferences p) { return p.getBoolean("dateImprint", false); }
     public static boolean diagnosticLogging(Context c) { return sp(c).getBoolean("diagnosticLogging", false); }
@@ -71,11 +69,6 @@ public class Prefs {
     public static void setDateImprint(Context c, boolean v) {
         if (!sp(c).edit().putBoolean("dateImprint", v).commit()) {
             throw new IllegalStateException("Could not save date imprint preference");
-        }
-    }
-    public static void setCameraLink(Context c, boolean v) {
-        if (!sp(c).edit().putBoolean("cameraLink", v).commit()) {
-            throw new IllegalStateException("Could not save camera link preference");
         }
     }
 }

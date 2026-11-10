@@ -10,7 +10,7 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FilmSettingsTest {
-    @Test public void cameraLinkDefaultsOnAndRespectsSavedChoice() {
+    @Test public void dateImprintDefaultsOffAndRespectsSavedChoice() {
         final Map<String, Boolean> values = new HashMap<String, Boolean>();
         SharedPreferences prefs = (SharedPreferences) Proxy.newProxyInstance(
             FilmSettingsTest.class.getClassLoader(), new Class<?>[] { SharedPreferences.class },
@@ -23,11 +23,6 @@ public class FilmSettingsTest {
                     throw new UnsupportedOperationException(method.getName());
                 }
             });
-        assertTrue(Prefs.cameraLink(prefs));
-        values.put("cameraLink", false);
-        assertFalse(Prefs.cameraLink(prefs));
-        values.put("cameraLink", true);
-        assertTrue(Prefs.cameraLink(prefs));
         assertFalse(Prefs.dateImprint(prefs));
         values.put("dateImprint", true);
         assertTrue(Prefs.dateImprint(prefs));

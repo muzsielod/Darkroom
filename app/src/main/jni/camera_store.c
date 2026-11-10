@@ -44,19 +44,8 @@ static int request(int function, int count, int a, int b, int c) {
 JNIEXPORT jint JNICALL Java_org_darkroom_CameraStore_nativeSize(JNIEnv *e, jclass c, jint id) {
     return request(0, 1, id, 0, 0);
 }
-JNIEXPORT jint JNICALL Java_org_darkroom_CameraStore_nativeAttribute(JNIEnv *e, jclass c, jint id) {
-    return request(2, 1, id, 0, 0);
-}
 JNIEXPORT jint JNICALL Java_org_darkroom_CameraStore_nativeRead(JNIEnv *e, jclass c, jint id) {
     unsigned char value = 0;
     int result = request(3, 2, id, (int)(intptr_t)&value, 0);
     return result == 1 ? value : (result < 0 ? result : -1003);
-}
-JNIEXPORT jint JNICALL Java_org_darkroom_CameraStore_nativeWrite(JNIEnv *e, jclass c, jint id, jint v) {
-    unsigned char value = (unsigned char)v;
-    int result = request(8, 3, id >> 16, id, (int)(intptr_t)&value);
-    return result == 1 ? 0 : (result < 0 ? result : -1003);
-}
-JNIEXPORT jint JNICALL Java_org_darkroom_CameraStore_nativeSync(JNIEnv *e, jclass c) {
-    return request(15, 0, 0, 0, 0);
 }
