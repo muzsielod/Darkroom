@@ -30,6 +30,49 @@ public class FilmStockParserTest {
         assertEquals(26, count);
     }
 
+    @Test public void everyBuiltInDevelopsColorInputWithoutCameraLink() throws Exception {
+        File directory = new File("src/main/assets/films");
+        if (!directory.isDirectory()) directory = new File("app/src/main/assets/films");
+        File[] files = directory.listFiles();
+        assertNotNull(files);
+        int[] source = new int[256];
+        for (int i = 0; i < source.length; i++) {
+            int r = 30 + (i * 3) % 190, g = 35 + (i * 5) % 180, b = 25 + (i * 7) % 180;
+            source[i] = 0xff000000 | r << 16 | g << 8 | b;
+        }
+        int count = 0;
+        for (File file : files) {
+            if (!file.getName().endsWith(".film")) continue;
+            FilmStock stock = readBuiltIn(file.getName().substring(0, file.getName().length() - 5));
+            int[] output = develop(stock, source);
+            assertFalse(stock.id, java.util.Arrays.equals(source, output));
+            boolean colored = false;
+            for (int pixel : output) {
+                int r = pixel >> 16 & 255, g = pixel >> 8 & 255, b = pixel & 255;
+                if (stock.bw) {
+                    assertEquals(stock.id, r, g);
+                    assertEquals(stock.id, g, b);
+                } else if (r != g || g != b) colored = true;
+            }
+            if (!stock.bw) assertTrue(stock.id, colored);
+            count++;
+        }
+        assertEquals(26, count);
+    }
+
+    @Test public void portraitAndMotionPictureProfilesUseRevisedDefaults() throws Exception {
+        assertEquals(2, readBuiltIn("portra160").profileRevision);
+        assertEquals(3, readBuiltIn("portra400").profileRevision);
+        assertEquals(2, readBuiltIn("portra800").profileRevision);
+        assertEquals(3, readBuiltIn("pro400h").profileRevision);
+        assertEquals(3, readBuiltIn("vision250d").profileRevision);
+        for (String id : new String[] { "portra160", "portra400", "portra800", "pro400h", "vision250d" }) {
+            FilmStock stock = readBuiltIn(id);
+            assertTrue(id, DevelopSettings.forStock(stock).contrast < 50);
+            assertTrue(id, DevelopSettings.forStock(stock).saturation < 50);
+        }
+    }
+
     @Test public void customProfileUsesSameParserAndLegacyDefaults() throws Exception {
         FilmStock stock = read("name=Custom\ncontrast=1.2\ngrain=0.6\nbw=true\n");
         assertEquals("custom", stock.id);

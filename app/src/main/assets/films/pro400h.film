@@ -1,16 +1,16 @@
 artwork=pro400h
 order=12
-profileRevision=2
+profileRevision=3
 # Fujifilm Pro 400H inspired; provisional, not calibrated.
 name=Fujifilm Pro 400H
 description=Soft pastel colour and cool shadows
 logo=PH
 accent=7BAA91
-contrast=0.94
+contrast=0.90
 highlightRolloff=32
 black=0.03
 white=0.985
-sat=0.94
+sat=0.92
 gammaR=1.005
 gammaG=0.985
 gammaB=1.00

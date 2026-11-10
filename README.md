@@ -29,7 +29,9 @@ problems on the [GitHub issue tracker](https://github.com/muzsielod/Darkroom/iss
 1. Install the APK using [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE)
    and a computer; check that the camera is supported by the installer.
 2. Set the camera to JPEG or RAW+JPEG. Choose your camera's white balance and Creative
-   Style yourself; Darkroom does not change them.
+   Style yourself; Darkroom does not change them. The built-in looks use Sony Standard
+   Creative Style with neutral adjustments and auto white balance as their provisional
+   JPEG starting point. Select these manually for the most consistent results.
 3. Choose a film with left/right and press Centre to load it and start watching.
    Minimize Darkroom, then take JPEG photographs. New photos in DCIM are developed
    automatically; existing files are ignored at the start of a watch session.
@@ -82,6 +84,12 @@ camera adjustments. Earlier versions may have changed them; this upgrade does no
 restore their old values. Check the camera menus and choose the settings you want.
 Camera settings still affect the source JPEG, so developed results can vary; use
 RAW+JPEG to keep the RAW file as well.
+
+All films apply their look in Darkroom, including conversion to monochrome. The
+profiles are approximate: auto white balance varies with the scene, and Darkroom
+cannot recreate a previous in-camera style or recover colors or highlights already
+lost in the source JPEG. The portrait and motion-picture profiles have tentative
+adjustments for a Standard input, not measured equivalents of Sony styles.
 
 While watching with a color film, Darkroom periodically reads Creative Style in
 the background and warns on the watching screen and briefly via a system message

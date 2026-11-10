@@ -1,16 +1,16 @@
 artwork=vision250d
 order=16
-profileRevision=2
+profileRevision=3
 # Kodak Vision3 250D inspired; provisional, not calibrated.
 name=Kodak Vision3 250D
 description=Soft daylight colour and gentle highlights
 logo=VD
 accent=D7A35E
-contrast=0.98
+contrast=0.94
 highlightRolloff=32
 black=0.025
 white=0.985
-sat=0.98
+sat=0.96
 gammaR=0.98
 gammaG=0.995
 gammaB=1.02
