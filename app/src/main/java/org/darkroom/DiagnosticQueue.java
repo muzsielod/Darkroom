@@ -158,38 +158,7 @@ final class DiagnosticQueue extends Thread {
                         final long started = SystemClock.elapsedRealtime();
                         synchronized (Pipeline.class) {
                             WorkerClient.process(context, input, output, context.getExternalCacheDir(), stock, settings,
-                                new WorkerClient.MemoryProgress() {
-                                    private int milestone = -1;
-                                    private String lastStage = "";
-                                    private int memoryMilestone = -1;
-                                    public void onWorkerMemory(int pid, long bytes, String workerStage, int pct) {
-                                        int m = pct / 10;
-                                        if (m == memoryMilestone) return;
-                                        memoryMilestone = m;
-                                        try { record.write("WORKER " + run + " pid=" + pid + " native=" + bytes
-                                            + " stage=" + workerStage + " percent=" + pct); }
-                                        catch (IOException e) { throw new LogFailure(e); }
-                                    }
-                                    public void onWorkerExit(int pid, long bytes) {
-                                        try { record.write("WORKER_EXIT " + run + " pid=" + pid
-                                            + " final_native=" + bytes + "; parent_" + memory()); }
-                                        catch (IOException e) { throw new LogFailure(e); }
-                                    }
-                                    public void onStage(String next, int pct) {
-                                        progress(current, next, pct);
-                                        int m = pct / 10;
-                                        if (m != milestone || !next.equals(lastStage)) {
-                                            milestone = m; lastStage = next;
-                                            try { record.write("STAGE " + run + " " + next + " " + pct
-                                                + "% elapsed_ms=" + (SystemClock.elapsedRealtime() - started)
-                                                + "; " + memory()); }
-                                            catch (IOException e) { throw new LogFailure(e); }
-                                        }
-                                    }
-                                    public boolean isCancelled() {
-                                        return cancelled || capture.interrupted(generation);
-                                    }
-                                });
+                                diagnosticProgress(record, run, current, started, capture, generation));
                         }
                         if (!completeJpeg(output)) throw new IOException("Output JPEG has no end marker: " + output);
                         record.write("SUCCESS " + run + " output_bytes=" + output.length()
@@ -203,6 +172,46 @@ final class DiagnosticQueue extends Thread {
                 }
             }
         } while (repeat && !cancelled);
+    }
+
+    private WorkerClient.MemoryProgress diagnosticProgress(final DiagnosticLog record, final String run,
+            final int current, final long started, final ManualCaptureMonitor capture, final long generation) {
+        return new WorkerClient.MemoryProgress() {
+            private int milestone = -1;
+            private String lastStage = "";
+            private int memoryMilestone = -1;
+
+            public void onWorkerMemory(int pid, long bytes, String workerStage, int pct) {
+                int m = pct / 10;
+                if (m == memoryMilestone) return;
+                memoryMilestone = m;
+                try { record.write("WORKER " + run + " pid=" + pid + " native=" + bytes
+                    + " stage=" + workerStage + " percent=" + pct); }
+                catch (IOException e) { throw new LogFailure(e); }
+            }
+
+            public void onWorkerExit(int pid, long bytes) {
+                try { record.write("WORKER_EXIT " + run + " pid=" + pid
+                    + " final_native=" + bytes + "; parent_" + memory()); }
+                catch (IOException e) { throw new LogFailure(e); }
+            }
+
+            public void onStage(String next, int pct) {
+                progress(current, next, pct);
+                int m = pct / 10;
+                if (m != milestone || !next.equals(lastStage)) {
+                    milestone = m; lastStage = next;
+                    try { record.write("STAGE " + run + " " + next + " " + pct
+                        + "% elapsed_ms=" + (SystemClock.elapsedRealtime() - started)
+                        + "; " + memory()); }
+                    catch (IOException e) { throw new LogFailure(e); }
+                }
+            }
+
+            public boolean isCancelled() {
+                return cancelled || capture.interrupted(generation);
+            }
+        };
     }
 
     private void writeStartLog(DiagnosticLog log) throws IOException {
