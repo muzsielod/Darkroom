@@ -40,10 +40,11 @@ problems on the [GitHub issue tracker](https://github.com/muzsielod/Darkroom/iss
 3. Choose a film with left/right and press Centre to load it and start watching.
    Minimize Darkroom, then take JPEG photographs. New photos in DCIM are developed
    automatically; existing files are ignored at the start of a watch session.
-4. Return to the app to see status or developed photos. Choose **Stop watching**
-   to unlock film selection and the file browser. Stopping does not undo camera
-   settings. To develop existing JPEGs, open the file browser from the home screen,
-   select files and start development.
+4. Return to the app to see status or developed photos. To develop existing JPEGs,
+   open the file browser from the home screen, select files and start development.
+   The watcher pauses development while browsing or manually developing, then resumes.
+   Successfully developed selections are removed from its pending queue; unprocessed
+   photos remain pending. Stopping the watcher does not undo camera settings.
 
 ### Navigation
 
@@ -65,6 +66,11 @@ another film without stopping the watcher. Newly detected photos then use that f
 Pending photos, storage read errors and recovery stops prevent film changes. Detection
 uses polling, so the boundary is when Darkroom detects a JPEG, not the shutter press.
 The watching screen and Options still offer **Stop watching**.
+While watched photos are processing, **Select files** pauses the watcher and opens
+the browser. An active attempt is cancelled at a processing boundary; the original
+remains pending unless it is successfully developed manually. Camera storage is
+still scanned while browsing. Film changes remain blocked while photos are pending,
+storage cannot be read, or recovery is required.
 
 ### Film adjustments
 

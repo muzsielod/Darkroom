@@ -6,6 +6,7 @@ package org.darkroom;
 import android.app.Service;
 import android.app.ActivityManager;
 import android.content.Intent;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Debug;
@@ -64,6 +65,7 @@ public class WatchService extends Service {
     private final Object styleGuard = new Object();
     private long styleRevision;
     private final CaptureQuietPeriod quiet = new CaptureQuietPeriod(CAPTURE_QUIET_MS, SystemClock.elapsedRealtime());
+    private final WatchPause browsePause = new WatchPause();
     private PowerManager.WakeLock wakeLock;
     private int outstanding;
     private long dcimUnreadableSince = -1;
@@ -211,6 +213,57 @@ public class WatchService extends Service {
         }
         styleWarning = stock.bw ? "" : "Checking camera Creative Style...";
         return true;
+    }
+
+    static void pauseForBrowsing() {
+        WatchService service = active;
+        if (service != null && running && !service.stop) service.browsePause.pause();
+    }
+
+    static void resumeAfterBrowsing() {
+        WatchService service = active;
+        if (service != null) service.browsePause.resume();
+    }
+
+    static boolean pausedForBrowsing() {
+        WatchService service = active;
+        return service != null && service.browsePause.isPaused();
+    }
+
+    static boolean browsingQuiescent() {
+        WatchService service = active;
+        return service == null || service.browsePause.isQuiescent();
+    }
+
+    static void stopAfterManualSafetyFailure(String message) {
+        WatchService service = active;
+        if (service == null || service.stop) return;
+        lastError = "Watching stopped after manual development: " + message;
+        service.stop = true;
+        service.stopSelf();
+    }
+
+    static void manualPhotoCompleted(Context context, File file) {
+        WatchService service = active;
+        if (service != null) {
+            synchronized (service.wakeGuard) {
+                if (!service.stop && service.journal != null) {
+                    String path = file.getAbsolutePath();
+                    if (service.pending.contains(path)) {
+                        service.journal.remove(path);
+                        service.pending.remove(path);
+                    }
+                    service.seen.add(path);
+                    service.sizes.remove(path);
+                    service.modified.remove(path);
+                    pendingCount = service.pending.size();
+                    return;
+                }
+            }
+        }
+        PendingPhotos journal = new PendingPhotos(context);
+        try { journal.remove(file.getAbsolutePath()); }
+        finally { journal.close(); }
     }
 
     private List<File> dirs() {
@@ -375,12 +428,17 @@ public class WatchService extends Service {
     private void developQueuedPhoto(File file, FilmStock stock, DevelopSettings settings)
             throws InterruptedException {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
+            final long pauseGeneration = browsePause.awaitReady();
+            synchronized (wakeGuard) {
+                if (!pending.contains(file.getAbsolutePath())) break;
+            }
             waitForCaptureQuiet(file);
             final long generation = quiet.readyGeneration(SystemClock.elapsedRealtime());
             if (generation < 0) continue;
+            if (!browsePause.startAttempt(pauseGeneration)) continue;
             boolean clearDiagnostic = false;
             try {
-                File output = developAttempt(file, stock, settings, generation, attempt);
+                File output = developAttempt(file, stock, settings, generation, pauseGeneration, attempt);
                 markPhotoComplete(file);
                 done++;
                 last = output.getName();
@@ -394,7 +452,8 @@ public class WatchService extends Service {
                 clearDiagnostic = true;
                 if (stop || Thread.currentThread().isInterrupted()) throw e;
                 percent = 0;
-                status = "Capture detected - waiting to restart " + file.getName();
+                status = browsePause.interrupted(pauseGeneration)
+                    ? "Waiting for file selection" : "Capture detected - waiting to restart " + file.getName();
             } catch (IOException e) {
                 Log.w("Darkroom", "Attempt " + attempt + " failed for " + file.getName(), e);
                 if (watchLog != null)
@@ -429,7 +488,11 @@ public class WatchService extends Service {
                 clearAttempt();
                 Thread.sleep(RETRY_DELAY_MS);
             } finally {
-                if (clearDiagnostic) clearAttempt();
+                try {
+                    if (clearDiagnostic) clearAttempt();
+                } finally {
+                    browsePause.finishAttempt();
+                }
             }
         }
     }
@@ -473,9 +536,10 @@ public class WatchService extends Service {
     }
 
     private File developAttempt(File file, FilmStock stock, DevelopSettings settings,
-            long generation, int attempt) throws IOException, InterruptedException {
+            long generation, long pauseGeneration, int attempt) throws IOException, InterruptedException {
         synchronized (Pipeline.class) {
-            if (stop || quiet.interrupted(generation)) throw new InterruptedException("Capture detected");
+            if (stop || quiet.interrupted(generation) || browsePause.interrupted(pauseGeneration))
+                throw new InterruptedException("Processing paused");
             MemoryGuard.check(this, file);
             File output = Pipeline.unusedOutputFor(file);
             String details = recordAttempt(file, stock);
@@ -483,12 +547,13 @@ public class WatchService extends Service {
                     + " output=" + output.getAbsolutePath() + "; " + memorySnapshot()))
                 throw new InterruptedException("Diagnostic log failed");
             WorkerClient.process(this, file, output, getExternalCacheDir(),
-                stock, settings, watchProgress(file, details, generation));
+                stock, settings, watchProgress(file, details, generation, pauseGeneration));
             return output;
         }
     }
 
-    private Pipeline.Progress watchProgress(final File file, final String details, final long generation) {
+    private Pipeline.Progress watchProgress(final File file, final String details, final long generation,
+            final long pauseGeneration) {
         return new Pipeline.Progress() {
             private int lastMilestone = -1;
 
@@ -506,7 +571,7 @@ public class WatchService extends Service {
             }
 
             public boolean isCancelled() {
-                return stop || quiet.interrupted(generation);
+                return stop || quiet.interrupted(generation) || browsePause.interrupted(pauseGeneration);
             }
         };
     }

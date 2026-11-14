@@ -173,6 +173,7 @@ public class DevelopQueue extends Thread {
                                     }
                                     public boolean isCancelled() { return cancelled || capture.interrupted(generation); }
                                 });
+                                WatchService.manualPhotoCompleted(context, f);
                                 trace("SUCCESS input=" + f.getAbsolutePath() + " output=" + output.getAbsolutePath()
                                     + " bytes=" + output.length() + " elapsed_ms=" + (SystemClock.elapsedRealtime() - started));
                             }
@@ -190,6 +191,7 @@ public class DevelopQueue extends Thread {
                     if (logFailed || e instanceof Pipeline.MemoryException || e instanceof MemoryGuard.LimitException
                             || e instanceof WorkerClient.WorkerFailure) {
                         Log.w("Darkroom", "Manual processing stopped: " + e.getMessage());
+                        WatchService.stopAfterManualSafetyFailure(e.toString());
                         break;
                     }
                 }
@@ -202,13 +204,16 @@ public class DevelopQueue extends Thread {
         catch (LogFailure e) {
             failures++; lastError = "Diagnostic log failed; development stopped: " + e.getCause();
             Log.e("Darkroom", lastError, e);
+            WatchService.stopAfterManualSafetyFailure(lastError);
         }
         catch (IOException e) { failures++; lastError = recordFailure("Manual development: " + e.toString()); }
         catch (RuntimeException e) {
             Log.e("Darkroom", "Manual development stopped unexpectedly", e);
             failures++; lastError = recordFailure("Unexpected application error: " + e.toString());
+            WatchService.stopAfterManualSafetyFailure(lastError);
         } catch (OutOfMemoryError e) {
             failures++; lastError = recordFailure("Manual development ran out of memory: " + e.toString());
+            WatchService.stopAfterManualSafetyFailure(lastError);
         }
         finally {
             if (monitor != null) monitor.stopMonitor();
@@ -227,6 +232,7 @@ public class DevelopQueue extends Thread {
         final String error = lastError;
         ui.post(new Runnable() { public void run() {
             finished = true; finishedCancelled = c; finishedFailures = failed; finishedError = error;
+            WatchService.resumeAfterBrowsing();
             if (listener != null) listener.onFinished(c, failed, error);
         } });
     }

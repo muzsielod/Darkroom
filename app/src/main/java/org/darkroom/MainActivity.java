@@ -83,6 +83,18 @@ public class MainActivity extends Activity {
     private boolean deletePending;
     private boolean exitDialogShown;
     private AlertDialog busyExitDialog;
+    private boolean manualStartPending;
+    private final Runnable startManualWhenPaused = new Runnable() {
+        public void run() {
+            if (!manualStartPending || screen != BROWSE) return;
+            if (!WatchService.browsingQuiescent()) {
+                ui.postDelayed(this, 250);
+                return;
+            }
+            manualStartPending = false;
+            showProgress();
+        }
+    };
     private final Runnable homeDeleteLongPress = new Runnable() {
         public void run() {
             if (!homeDeleteDown || screen != HOME || isBusy()) return;
@@ -206,6 +218,8 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (screen == BROWSE && queue == null) WatchService.resumeAfterBrowsing();
+        ui.removeCallbacks(startManualWhenPaused);
         if (queue != null) queue.clearListener(manualListener);
         if (diagnosticQueue != null) diagnosticQueue.clearListener(diagnosticListener);
         ui.removeCallbacks(refresh);
@@ -221,6 +235,7 @@ public class MainActivity extends Activity {
         }
         if (queue != null) queue.setListener(manualListener);
         if (diagnosticQueue != null) diagnosticQueue.setListener(diagnosticListener);
+        if (manualStartPending) ui.post(startManualWhenPaused);
         ui.removeCallbacks(refresh);
         ui.post(refresh);
     }
@@ -231,6 +246,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(refresh);
         ui.removeCallbacks(minimizeAfterDelete);
         ui.removeCallbacks(homeDeleteLongPress);
+        ui.removeCallbacks(startManualWhenPaused);
         homeDeleteDown = false;
         deletePending = false;
         super.onPause();
@@ -286,11 +302,7 @@ public class MainActivity extends Activity {
             public void onSelect(int i) { startWatching(); }
             public void onOptions(int i) { showSettings(); slideIn(1f); }
             public void onFiles(int i) {
-                if (WatchService.running) {
-                    Toast.makeText(MainActivity.this, "Stop watching before developing selected files", Toast.LENGTH_LONG).show();
-                    return;
-                }
-                showBrowse(0); slideIn(-1f);
+                openFileBrowser();
             }
         });
         setContentView(v);
@@ -314,6 +326,13 @@ public class MainActivity extends Activity {
             Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
             return false;
         }
+    }
+
+    private void openFileBrowser() {
+        WatchService.pauseForBrowsing();
+        dir = root;
+        showBrowse(0);
+        slideIn(-1f);
     }
 
     /** Slides the new screen in from the top (-1) or bottom (1). */
@@ -359,7 +378,14 @@ public class MainActivity extends Activity {
             case WATCH: showHome(); break;
             case BROWSE:
                 if (!dir.equals(root) && dir.getParentFile() != null) { dir = dir.getParentFile(); showBrowse(0); }
-                else { diagnosticSelection = false; showHome(); }
+                else {
+                    diagnosticSelection = false;
+                    selected.clear();
+                    manualStartPending = false;
+                    ui.removeCallbacks(startManualWhenPaused);
+                    WatchService.resumeAfterBrowsing();
+                    showHome();
+                }
                 break;
         }
     }
@@ -593,6 +619,8 @@ public class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (isBusy()) {
+            if (screen == BUSY && queue == null && diagnosticQueue == null
+                    && handleBusyNavigation(event)) return true;
             handleBusyKey(event);
             return true;
         }
@@ -628,6 +656,20 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    private boolean handleBusyNavigation(KeyEvent event) {
+        int key = effectiveKey(event);
+        if (isBackKey(key) || isShutterKey(event)) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        int direction = CameraKeys.direction(key);
+        if (direction != 0) {
+            moveFocus(new int[] { R.id.busy_files, R.id.busy_change_film }, direction);
+        } else if (isSelectKey(key)) {
+            View focus = getCurrentFocus();
+            if (focus instanceof Button) focus.performClick();
+        }
+        return true;
+    }
+
     private void handleBusyKey(KeyEvent event) {
         if (!isBackKey(effectiveKey(event)) || event.getAction() != KeyEvent.ACTION_DOWN
                 || event.getRepeatCount() != 0) return;
@@ -654,12 +696,13 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        if (isBusy()) return true;
+        if (isBusy() && !(screen == BUSY && queue == null && diagnosticQueue == null)) return true;
         return super.dispatchTouchEvent(event);
     }
 
     private boolean isBusy() {
-        return queue != null || diagnosticQueue != null || (WatchService.running && WatchService.busy);
+        return queue != null || diagnosticQueue != null
+            || (WatchService.running && WatchService.busy && !WatchService.pausedForBrowsing());
     }
 
     private void showBusy() {
@@ -669,6 +712,30 @@ public class MainActivity extends Activity {
         }
         screen = BUSY;
         setContentView(R.layout.screen_busy);
+        boolean watching = queue == null && diagnosticQueue == null && WatchService.running;
+        View files = findViewById(R.id.busy_files);
+        View changeFilm = findViewById(R.id.busy_change_film);
+        files.setVisibility(watching ? View.VISIBLE : View.GONE);
+        changeFilm.setVisibility(watching ? View.VISIBLE : View.GONE);
+        if (watching) {
+            files.setFocusableInTouchMode(true);
+            changeFilm.setFocusableInTouchMode(true);
+            files.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { openFileBrowser(); }
+            });
+            changeFilm.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (!WatchService.busy) {
+                        showHome();
+                        return;
+                    }
+                    Toast.makeText(MainActivity.this,
+                        "Finish pending photos and check camera storage before changing film",
+                        Toast.LENGTH_LONG).show();
+                }
+            });
+            files.requestFocus();
+        }
         updateBusy();
     }
 
@@ -848,7 +915,12 @@ public class MainActivity extends Activity {
             if (!showInterruptionIfPresent())
                 startDiagnostic(new ArrayList<File>(selected), stock, settings, false, decoderSelection);
         } else {
-            showProgress();
+            if (!manualStartPending) {
+                manualStartPending = true;
+                if (!WatchService.browsingQuiescent())
+                    Toast.makeText(this, "Waiting for automatic processing to pause", Toast.LENGTH_SHORT).show();
+                startManualWhenPaused.run();
+            }
         }
     }
 
