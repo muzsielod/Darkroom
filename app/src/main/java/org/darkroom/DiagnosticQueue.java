@@ -139,39 +139,44 @@ final class DiagnosticQueue extends Thread {
                     waitForCaptureQuiet(capture);
                     final long generation = capture.readyGeneration();
                     if (generation < 0) { i--; continue; }
-                    final File input = files.get(i);
-                    final int current = mode * files.size() + i + 1;
-                    MemoryGuard.check(context, input);
-                    final File output = unusedOutput(dir);
-                    final String run = "round=" + round + " item=" + current + "/" + total
-                        + " wake=" + (held ? "held" : "not-held")
-                        + " input=" + input.getAbsolutePath() + " bytes=" + input.length()
-                        + " output=" + output.getName();
-                    record.write("BEGIN " + run + "; " + memory());
-                    PowerManager.WakeLock lock = null;
-                    try {
-                        if (held) {
-                            PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-                            lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:diagnostic");
-                            lock.acquire();
-                        }
-                        final long started = SystemClock.elapsedRealtime();
-                        synchronized (Pipeline.class) {
-                            WorkerClient.process(context, input, output, context.getExternalCacheDir(), stock, settings,
-                                diagnosticProgress(record, run, current, started, capture, generation));
-                        }
-                        if (!completeJpeg(output)) throw new IOException("Output JPEG has no end marker: " + output);
-                        record.write("SUCCESS " + run + " output_bytes=" + output.length()
-                            + " elapsed_ms=" + (SystemClock.elapsedRealtime() - started) + "; " + memory());
-                    } finally {
-                        if (lock != null && lock.isHeld()) lock.release();
-                    }
-                    if (cancelled) throw new InterruptedException("Cancelled");
-                    progress(current, "Pausing between tests", 100);
-                    Thread.sleep(15000);
+                    developTestPhoto(dir, capture, record, generation, files.get(i),
+                        mode * files.size() + i + 1, round, held);
                 }
             }
         } while (repeat && !cancelled);
+    }
+
+    private void developTestPhoto(File dir, ManualCaptureMonitor capture, DiagnosticLog record,
+            long generation, File input, int current, int round, boolean held)
+            throws IOException, InterruptedException {
+        MemoryGuard.check(context, input);
+        File output = unusedOutput(dir);
+        String run = "round=" + round + " item=" + current + "/" + total
+            + " wake=" + (held ? "held" : "not-held")
+            + " input=" + input.getAbsolutePath() + " bytes=" + input.length()
+            + " output=" + output.getName();
+        record.write("BEGIN " + run + "; " + memory());
+        PowerManager.WakeLock lock = null;
+        try {
+            if (held) {
+                PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:diagnostic");
+                lock.acquire();
+            }
+            long started = SystemClock.elapsedRealtime();
+            synchronized (Pipeline.class) {
+                WorkerClient.process(context, input, output, context.getExternalCacheDir(), stock, settings,
+                    diagnosticProgress(record, run, current, started, capture, generation));
+            }
+            if (!completeJpeg(output)) throw new IOException("Output JPEG has no end marker: " + output);
+            record.write("SUCCESS " + run + " output_bytes=" + output.length()
+                + " elapsed_ms=" + (SystemClock.elapsedRealtime() - started) + "; " + memory());
+        } finally {
+            if (lock != null && lock.isHeld()) lock.release();
+        }
+        if (cancelled) throw new InterruptedException("Cancelled");
+        progress(current, "Pausing between tests", 100);
+        Thread.sleep(15000);
     }
 
     private WorkerClient.MemoryProgress diagnosticProgress(final DiagnosticLog record, final String run,
