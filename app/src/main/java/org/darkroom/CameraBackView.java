@@ -57,7 +57,6 @@ public class CameraBackView extends View {
     private boolean animating;
     private Runnable animEnd;
     private VelocityTracker vt;
-    private int lastUnmappedKey;
 
     public CameraBackView(Context ctx) {
         super(ctx);
@@ -252,10 +251,6 @@ public class CameraBackView extends View {
             for (int i = 0; i < n; i++) { fill(i == index ? 0xFFE0A030 : 0xFF555555); c.drawCircle(x0 + i * gap, dotsY, i == index ? dr * 1.3f : dr, p); }
         } else textMid(c, (index + 1) + " / " + n, cx, dotsY, hs, 0xFFAAAAAA, Typeface.MONOSPACE);
 
-        if (lastUnmappedKey != 0) {
-            p.setTextAlign(Paint.Align.LEFT);
-            text(c, "unmapped key: " + lastUnmappedKey, w * 0.2f, hintBotY, hs * 0.9f, 0xFF6A6A6A, Typeface.MONOSPACE);
-        }
         if (animating) postInvalidateDelayed(16);
     }
 
@@ -349,8 +344,6 @@ public class CameraBackView extends View {
             case KeyEvent.KEYCODE_MENU:
                 return super.onKeyDown(keyCode, e);
         }
-        lastUnmappedKey = keyCode; // shown on screen so unknown camera keys can be mapped later
-        invalidate();
         return super.onKeyDown(keyCode, e);
     }
 }

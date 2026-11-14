@@ -785,13 +785,7 @@ public class MainActivity extends Activity {
         } else if (down) {
             if (handleKey(key)) return true;
         }
-        if (down && key == 0 && event.getRepeatCount() == 0) {
-            Toast.makeText(this, "Key 0 scan " + event.getScanCode(), Toast.LENGTH_SHORT).show();
-            return true;
-        }
-        if (screen != HOME && down && event.getRepeatCount() == 0 && key != KeyEvent.KEYCODE_MENU) {
-            Toast.makeText(this, "Key " + key + " scan " + event.getScanCode(), Toast.LENGTH_SHORT).show();
-        }
+        if (key == KeyEvent.KEYCODE_UNKNOWN) return true;
         return super.dispatchKeyEvent(event);
     }
 
