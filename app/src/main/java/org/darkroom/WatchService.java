@@ -180,28 +180,29 @@ public class WatchService extends Service {
                         Thread.currentThread().interrupt();
                     }
 
-                    /** Called on the service/UI thread, so scanning and changing the selection are serialized. */
-                    static boolean changeFilm(FilmStock stock) {
-                        WatchService service = active;
-                        if (service == null || !running || recoveryBlocked || service.stop) return false;
-                        service.scan(false);
-                        synchronized (service.wakeGuard) {
-                            if (!FilmChangeGuard.canChange(running, service.stop, recoveryBlocked,
-                                    service.pending.size(), service.outstanding, service.scanFailed)) return false;
-                            Prefs.setStock(service, stock.id);
-                            synchronized (service.styleGuard) {
-                                service.styleRevision++;
-                                service.styleGuard.notifyAll();
-                            }
-                        }
-                        styleWarning = stock.bw ? "" : "Checking camera Creative Style...";
-                        return true;
-                    }
                 }
             }
         }, "darkroom-style-check");
         styleMonitor.setDaemon(true);
         styleMonitor.start();
+    }
+
+    /** Called on the service/UI thread, so scanning and changing the selection are serialized. */
+    static boolean changeFilm(FilmStock stock) {
+        WatchService service = active;
+        if (service == null || !running || recoveryBlocked || service.stop) return false;
+        service.scan(false);
+        synchronized (service.wakeGuard) {
+            if (!FilmChangeGuard.canChange(running, service.stop, recoveryBlocked,
+                    service.pending.size(), service.outstanding, service.scanFailed)) return false;
+            Prefs.setStock(service, stock.id);
+            synchronized (service.styleGuard) {
+                service.styleRevision++;
+                service.styleGuard.notifyAll();
+            }
+        }
+        styleWarning = stock.bw ? "" : "Checking camera Creative Style...";
+        return true;
     }
 
     private List<File> dirs() {
