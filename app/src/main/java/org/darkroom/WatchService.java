@@ -349,64 +349,7 @@ public class WatchService extends Service {
                             + " halation=" + jobSettings.halation + " highlightTone=" + jobSettings.highlightTone
                             + " shadowTone=" + jobSettings.shadowTone + " highlightRolloff=" + jobSettings.highlightRolloff
                             + " imprint=" + Prefs.dateImprint(this))) break;
-                    for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
-                        waitForCaptureQuiet(f);
-                        final long generation = quiet.readyGeneration(SystemClock.elapsedRealtime());
-                        if (generation < 0) continue;
-                        boolean clearDiagnostic = false;
-                        try {
-                            File output = developAttempt(f, jobStock, jobSettings, generation, attempt);
-                            markPhotoComplete(f);
-                            done++;
-                            last = output.getName();
-                            if (watchLog != null)
-                                trace("SUCCESS " + f.getAbsolutePath() + " output=" + output.getAbsolutePath()
-                                    + " bytes=" + output.length() + " pending=" + pendingCount + "; " + memorySnapshot());
-                            clearDiagnostic = true;
-                            break;
-                        } catch (InterruptedException e) {
-                            trace("INTERRUPTED " + f.getAbsolutePath() + " " + e.getMessage());
-                            clearDiagnostic = true;
-                            if (stop || Thread.currentThread().isInterrupted()) throw e;
-                            percent = 0;
-                            status = "Capture detected - waiting to restart " + f.getName();
-                        } catch (IOException e) {
-                            Log.w("Darkroom", "Attempt " + attempt + " failed for " + f.getName(), e);
-                            if (watchLog != null)
-                                trace("FAIL " + f.getAbsolutePath() + " attempt=" + attempt + " " + e.toString()
-                                    + "; " + memorySnapshot());
-                            WatchRetryPolicy.Decision decision = WatchRetryPolicy.decide(stop, e, attempt, MAX_ATTEMPTS);
-                            if (decision == WatchRetryPolicy.Decision.STOPPED) break;
-                            if (decision == WatchRetryPolicy.Decision.WORKER_FAILURE) {
-                                updateFailure(e.getMessage());
-                                lastError = "Worker stopped; pending photos retained: " + e.getMessage();
-                                stop = true;
-                                stopSelf();
-                                break;
-                            }
-                            if (decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT
-                                    || decision == WatchRetryPolicy.Decision.MEMORY_PROCESSING) {
-                                if (decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT) clearDiagnostic = true;
-                                else updateFailure("Not enough memory during development");
-                                lastError = decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT
-                                    ? e.getMessage() : "Not enough memory; watching stopped for safety";
-                                stop = true;
-                                stopSelf();
-                                break;
-                            }
-                            clearDiagnostic = true;
-                            if (decision == WatchRetryPolicy.Decision.EXHAUSTED) {
-                                lastError = "Error on " + f.getName() + ": " + e.getMessage();
-                                break;
-                            }
-                            status = "Waiting to retry " + f.getName() + ": " + e.getMessage();
-                            attempt++;
-                            clearAttempt();
-                            Thread.sleep(RETRY_DELAY_MS);
-                        } finally {
-                            if (clearDiagnostic) clearAttempt();
-                        }
-                    }
+                    developQueuedPhoto(f, jobStock, jobSettings);
                 } catch (RuntimeException e) {
                     Log.e("Darkroom", "Failed to develop " + f.getName(), e);
                     if (watchLog != null)
@@ -426,6 +369,68 @@ public class WatchService extends Service {
             Thread.currentThread().interrupt();
         } finally {
             finishWorker();
+        }
+    }
+
+    private void developQueuedPhoto(File file, FilmStock stock, DevelopSettings settings)
+            throws InterruptedException {
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
+            waitForCaptureQuiet(file);
+            final long generation = quiet.readyGeneration(SystemClock.elapsedRealtime());
+            if (generation < 0) continue;
+            boolean clearDiagnostic = false;
+            try {
+                File output = developAttempt(file, stock, settings, generation, attempt);
+                markPhotoComplete(file);
+                done++;
+                last = output.getName();
+                if (watchLog != null)
+                    trace("SUCCESS " + file.getAbsolutePath() + " output=" + output.getAbsolutePath()
+                        + " bytes=" + output.length() + " pending=" + pendingCount + "; " + memorySnapshot());
+                clearDiagnostic = true;
+                break;
+            } catch (InterruptedException e) {
+                trace("INTERRUPTED " + file.getAbsolutePath() + " " + e.getMessage());
+                clearDiagnostic = true;
+                if (stop || Thread.currentThread().isInterrupted()) throw e;
+                percent = 0;
+                status = "Capture detected - waiting to restart " + file.getName();
+            } catch (IOException e) {
+                Log.w("Darkroom", "Attempt " + attempt + " failed for " + file.getName(), e);
+                if (watchLog != null)
+                    trace("FAIL " + file.getAbsolutePath() + " attempt=" + attempt + " " + e.toString()
+                        + "; " + memorySnapshot());
+                WatchRetryPolicy.Decision decision = WatchRetryPolicy.decide(stop, e, attempt, MAX_ATTEMPTS);
+                if (decision == WatchRetryPolicy.Decision.STOPPED) break;
+                if (decision == WatchRetryPolicy.Decision.WORKER_FAILURE) {
+                    updateFailure(e.getMessage());
+                    lastError = "Worker stopped; pending photos retained: " + e.getMessage();
+                    stop = true;
+                    stopSelf();
+                    break;
+                }
+                if (decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT
+                        || decision == WatchRetryPolicy.Decision.MEMORY_PROCESSING) {
+                    if (decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT) clearDiagnostic = true;
+                    else updateFailure("Not enough memory during development");
+                    lastError = decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT
+                        ? e.getMessage() : "Not enough memory; watching stopped for safety";
+                    stop = true;
+                    stopSelf();
+                    break;
+                }
+                clearDiagnostic = true;
+                if (decision == WatchRetryPolicy.Decision.EXHAUSTED) {
+                    lastError = "Error on " + file.getName() + ": " + e.getMessage();
+                    break;
+                }
+                status = "Waiting to retry " + file.getName() + ": " + e.getMessage();
+                attempt++;
+                clearAttempt();
+                Thread.sleep(RETRY_DELAY_MS);
+            } finally {
+                if (clearDiagnostic) clearAttempt();
+            }
         }
     }
 
