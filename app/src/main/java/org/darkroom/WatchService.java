@@ -19,7 +19,6 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -215,12 +214,8 @@ public class WatchService extends Service {
     }
 
     private List<File> dirs() {
-        List<File> out = new ArrayList<File>();
         File dcim = new File(Environment.getExternalStorageDirectory(), "DCIM");
-        out.add(dcim);
-        File[] sub = dcim.listFiles();
-        if (sub != null) for (File f : sub) if (f.isDirectory()) out.add(f);
-        return out;
+        return PhotoFolders.immediate(dcim);
     }
 
     private boolean wanted(String name) {
