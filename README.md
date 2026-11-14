@@ -71,6 +71,8 @@ the browser. An active attempt is cancelled at a processing boundary; the origin
 remains pending unless it is successfully developed manually. Camera storage is
 still scanned while browsing. Film changes remain blocked while photos are pending,
 storage cannot be read, or recovery is required.
+Leaving the browser in the background resumes the watcher; returning to the browser
+pauses it again.
 
 ### Film adjustments
 

@@ -229,6 +229,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (screen == BROWSE && queue == null) WatchService.pauseForBrowsing();
         if (WheelInputDiagnostic.isActive()) {
             WheelInputDiagnostic.stopTest();
             Toast.makeText(this, "Wheel test stopped; check Darkroom/LOGS", Toast.LENGTH_LONG).show();
@@ -241,6 +242,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        if (screen == BROWSE && queue == null) WatchService.resumeAfterBrowsing();
         if (queue != null) queue.clearListener(manualListener);
         if (diagnosticQueue != null) diagnosticQueue.clearListener(diagnosticListener);
         ui.removeCallbacks(refresh);
