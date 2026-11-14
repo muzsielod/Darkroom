@@ -383,12 +383,23 @@ public class WatchService extends Service {
         try {
             while (!stop) {
                 final File f = queue.take();
+                if (!isPending(f)) {
+                    finishQueuedPhoto();
+                    continue;
+                }
                 if (watchLog != null && !trace("QUEUED " + f.getAbsolutePath() + " bytes=" + f.length()
                         + " pending=" + pendingCount + "; " + memorySnapshot())) break;
                 long wait = nextPhotoAt - SystemClock.elapsedRealtime();
                 if (wait > 0) {
                     status = "Pausing before " + f.getName();
-                    Thread.sleep(wait);
+                    while (wait > 0 && isPending(f)) {
+                        Thread.sleep(Math.min(wait, 250));
+                        wait = nextPhotoAt - SystemClock.elapsedRealtime();
+                    }
+                }
+                if (!isPending(f)) {
+                    finishQueuedPhoto();
+                    continue;
                 }
                 status = "Developing " + f.getName();
                 percent = 0;
@@ -425,13 +436,17 @@ public class WatchService extends Service {
         }
     }
 
+    private boolean isPending(File file) {
+        synchronized (wakeGuard) {
+            return pending.contains(file.getAbsolutePath());
+        }
+    }
+
     private void developQueuedPhoto(File file, FilmStock stock, DevelopSettings settings)
             throws InterruptedException {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
             final long pauseGeneration = browsePause.awaitReady();
-            synchronized (wakeGuard) {
-                if (!pending.contains(file.getAbsolutePath())) break;
-            }
+            if (!isPending(file)) break;
             waitForCaptureQuiet(file);
             final long generation = quiet.readyGeneration(SystemClock.elapsedRealtime());
             if (generation < 0) continue;
