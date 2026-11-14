@@ -31,7 +31,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -94,88 +93,11 @@ public class MainActivity extends Activity {
                     .setPositiveButton("OK", null).show();
                 return;
             }
-            showDiagnosticMenu();
+            new DiagnosticMenuController(MainActivity.this, new DiagnosticMenuController.Selection() {
+                public void begin(boolean decoderOnly) { beginDiagnosticSelection(decoderOnly); }
+            }).show();
         }
     };
-
-    private void showDiagnosticMenu() {
-        String message = "Development tests process photos twice. Originals are unchanged. "
-            + "A camera restart is possible; stop if hot or unstable. Logs and test JPEGs: Darkroom/LOGS. "
-            + "Processing logs are " + (Prefs.diagnosticLogging(this) ? "enabled" : "disabled")
-            + "; choosing photos for a test enables them.";
-        CompactDiagnosticMenu.show(this, "Diagnostic test", message,
-            new String[] { "Choose test", Prefs.diagnosticLogging(this) ? "Disable logs" : "Enable logs" },
-            new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface dialog, int choice) {
-                    if (choice == 0) {
-                        CompactDiagnosticMenu.show(MainActivity.this, "Choose test", "",
-                            new String[] { "Develop photos", "Decoder memory (one photo)",
-                                "Power settings (read only)", "Experimental wheel input" },
-                            new DialogInterface.OnClickListener() {
-                                public void onClick(DialogInterface d, int item) {
-                                    if (item == 2) showPowerSettingsDiagnostic();
-                                    else if (item == 3) showWheelInputDiagnostic();
-                                    else beginDiagnosticSelection(item == 1);
-                                }
-                            });
-                    } else {
-                        try {
-                            boolean enabled = !Prefs.diagnosticLogging(MainActivity.this);
-                            Prefs.setDiagnosticLogging(MainActivity.this, enabled);
-                            Toast.makeText(MainActivity.this, "Processing logs " + (enabled ? "enabled" : "disabled"), Toast.LENGTH_LONG).show();
-                        } catch (IllegalStateException e) {
-                            new AlertDialog.Builder(MainActivity.this).setTitle("Diagnostics unavailable")
-                                .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
-                        }
-                    }
-                }
-            });
-    }
-
-    private void showWheelInputDiagnostic() {
-        new AlertDialog.Builder(this).setTitle("Experimental wheel input")
-            .setMessage("This attempts up to four right/left wheel pairs at 30-second intervals, starting "
-                + "15 seconds after Darkroom is minimized. They go to the focused window and may change "
-                + "camera settings or trigger actions; the two directions may not cancel. Android may deny "
-                + "the request. The test stops on an error, after two minutes, or when you return to Darkroom. "
-                + "No photos will be developed and no wake lock is held. Keep the camera attended.")
-            .setPositiveButton("Start test", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface dialog, int which) {
-                    try {
-                        String path = WheelInputDiagnostic.startTest();
-                        Toast.makeText(MainActivity.this, "Wheel test log: " + path, Toast.LENGTH_LONG).show();
-                        if (!moveTaskToBack(true)) {
-                            WheelInputDiagnostic.stopTest();
-                            new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test stopped")
-                                .setMessage("Could not minimize Darkroom. No test should be relied on.")
-                                .setPositiveButton("OK", null).show();
-                        }
-                    } catch (IOException e) {
-                        new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test unavailable")
-                            .setMessage(e.toString()).setPositiveButton("OK", null).show();
-                    } catch (SecurityException e) {
-                        new AlertDialog.Builder(MainActivity.this).setTitle("Wheel test unavailable")
-                            .setMessage(e.toString()).setPositiveButton("OK", null).show();
-                    }
-                }
-            }).setNegativeButton("Cancel", null).show();
-    }
-
-    private void showPowerSettingsDiagnostic() {
-        String report = PowerSettingsDiagnostic.run();
-        String location;
-        try {
-            DiagnosticLog log = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
-            for (String line : report.split("\n")) log.write("POWER " + line);
-            location = "Log: " + log.file().getAbsolutePath();
-        } catch (IOException e) {
-            location = "Could not save diagnostic log: " + e.getMessage();
-        } catch (SecurityException e) {
-            location = "Could not save diagnostic log: " + e;
-        }
-        new AlertDialog.Builder(this).setTitle("Power settings (read only)")
-            .setMessage(report + "\n\n" + location).setPositiveButton("OK", null).show();
-    }
 
     private void beginDiagnosticSelection(boolean decoderOnly) {
         try {
