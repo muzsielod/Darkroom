@@ -33,7 +33,7 @@ public class PipelineRowsTest {
         JpegWriter stripWriter = new JpegWriter(actual, width, height, 92);
         RecordingProgress progress = new RecordingProgress();
         writeRows(source(width, height, pixels), new FilmLook(stock, settings, 17, width, height),
-            stripWriter, progress);
+            stripWriter, progress, 3);
         stripWriter.finish();
         assertArrayEquals(expected.toByteArray(), actual.toByteArray());
         assertTrue(progress.stages.contains("Processing pause"));
@@ -47,7 +47,7 @@ public class PipelineRowsTest {
         try {
             writeRows(source(4, 4, pixels),
                 new FilmLook(new FilmStock("test", "Test", ""), new DevelopSettings(), 1, 4, 4),
-                new JpegWriter(new ByteArrayOutputStream(), 4, 4, 92), progress);
+                new JpegWriter(new ByteArrayOutputStream(), 4, 4, 92), progress, 3);
             fail("Expected cancellation");
         } catch (InvocationTargetException e) {
             assertTrue(e.getCause() instanceof InterruptedException);
@@ -65,12 +65,44 @@ public class PipelineRowsTest {
         try {
             writeRows(source(width, height, pixels),
                 new FilmLook(new FilmStock("test", "Test", ""), new DevelopSettings(), 1, width, height),
-                new JpegWriter(new ByteArrayOutputStream(), width, height, 92), progress);
+                new JpegWriter(new ByteArrayOutputStream(), width, height, 92), progress, 3);
             fail("Expected cancellation during processing pause");
         } catch (InvocationTargetException e) {
             assertTrue(e.getCause() instanceof InterruptedException);
             assertEquals("Processing pause", stages.get(stages.size() - 1));
         }
+    }
+
+    @Test public void resolutionControlsNumberAndSpacingOfProcessingPauses() throws Exception {
+        int width = 17, height = 192;
+        int[] pixels = new int[width * height];
+        RecordingProgress full = new RecordingProgress();
+        RecordingProgress half = new RecordingProgress();
+        FilmStock stock = new FilmStock("test", "Test", "");
+        DevelopSettings settings = new DevelopSettings();
+        assertEquals(3, Pipeline.processingPauses(1));
+        assertEquals(2, Pipeline.processingPauses(2));
+        ByteArrayOutputStream fullOutput = new ByteArrayOutputStream();
+        ByteArrayOutputStream halfOutput = new ByteArrayOutputStream();
+        JpegWriter fullWriter = new JpegWriter(fullOutput, width, height, 92);
+        JpegWriter halfWriter = new JpegWriter(halfOutput, width, height, 92);
+        writeRows(source(width, height, pixels), new FilmLook(stock, settings, 1, width, height),
+            fullWriter, full, Pipeline.processingPauses(1));
+        writeRows(source(width, height, pixels), new FilmLook(stock, settings, 1, width, height),
+            halfWriter, half, Pipeline.processingPauses(2));
+        fullWriter.finish();
+        halfWriter.finish();
+        assertArrayEquals(fullOutput.toByteArray(), halfOutput.toByteArray());
+        assertEquals(java.util.Arrays.asList(38, 52, 80), pausePercentages(full));
+        assertEquals(java.util.Arrays.asList(38, 66), pausePercentages(half));
+    }
+
+    private static List<Integer> pausePercentages(RecordingProgress progress) {
+        List<Integer> result = new ArrayList<Integer>();
+        for (int i = 0; i < progress.stages.size(); i++) {
+            if ("Processing pause".equals(progress.stages.get(i))) result.add(progress.percentages.get(i));
+        }
+        return result;
     }
 
     private static Object source(final int width, final int height, final int[] pixels) throws Exception {
@@ -90,13 +122,14 @@ public class PipelineRowsTest {
             });
     }
 
-    private static void writeRows(Object source, FilmLook look, JpegWriter writer, Pipeline.Progress progress)
+    private static void writeRows(Object source, FilmLook look, JpegWriter writer, Pipeline.Progress progress,
+            int pauseCount)
             throws Exception {
         Method method = Pipeline.class.getDeclaredMethod("writeDevelopedRows",
             Class.forName("org.darkroom.Pipeline$PixelSource"), FilmLook.class, DateImprint.class,
-            JpegWriter.class, Pipeline.Progress.class);
+            JpegWriter.class, Pipeline.Progress.class, int.class);
         method.setAccessible(true);
-        method.invoke(null, source, look, null, writer, progress);
+        method.invoke(null, source, look, null, writer, progress, pauseCount);
     }
 
     private static final class RecordingProgress implements Pipeline.Progress {

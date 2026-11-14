@@ -138,8 +138,7 @@ public class ViewerActivity extends Activity {
     private static void collect(File[] entries, List<File> result) {
         for (File f : entries) {
             String name = f.getName().toLowerCase(Locale.US);
-            if (f.isFile() && name.startsWith("drk") &&
-                    (name.endsWith(".jpg") || name.endsWith(".jpeg"))) result.add(f);
+            if (f.isFile() && name.startsWith("drk") && Pipeline.hasJpegExtension(name)) result.add(f);
         }
     }
 

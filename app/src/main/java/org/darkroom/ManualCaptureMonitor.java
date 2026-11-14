@@ -71,8 +71,7 @@ final class ManualCaptureMonitor extends Thread {
         boolean writing = false;
         for (File file : files) {
             String name = file.getName().toLowerCase(java.util.Locale.US);
-            if (!file.isFile() || Pipeline.isOutputName(name)
-                    || !(name.endsWith(".jpg") || name.endsWith(".jpeg"))) continue;
+            if (!file.isFile() || Pipeline.isOutputName(name) || !Pipeline.hasJpegExtension(name)) continue;
             String path = file.getAbsolutePath();
             String signature = file.length() + ":" + file.lastModified();
             String previous = known.put(path, signature);

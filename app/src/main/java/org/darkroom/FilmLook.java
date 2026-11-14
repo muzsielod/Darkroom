@@ -209,6 +209,10 @@ public class FilmLook {
                 : (Math.min(255, gr * glowR >> 8) << 16 | Math.min(255, gr * glowG >> 8) << 8 | Math.min(255, gr * glowB >> 8));
         }
         gw = w; gh = h;
+        prepareGlowSampling();
+    }
+
+    private void prepareGlowSampling() {
         gx1 = new int[imgW]; gx2 = new int[imgW]; gwx = new int[imgW];
         for (int x = 0; x < imgW; x++) {
             int f = imgW > 1 ? x * (gw - 1) * 256 / (imgW - 1) : 0;
@@ -283,16 +287,7 @@ public class FilmLook {
      */
     public void process(int[] in, int w, int inRows, int topRows, int rows, int[] out, int y0) {
         if (rh > 0) chromaDenoise(in, w, inRows);
-        int[] lumIn = null;
-        if (sharpAmt > 0) { // luminance of every input pixel, computed once instead of four times per pixel
-            int n = w * inRows;
-            if (lumBuf == null || lumBuf.length < n) lumBuf = new int[n];
-            lumIn = lumBuf;
-            for (int i = 0; i < n; i++) {
-                int p = in[i];
-                lumIn[i] = (77 * (p >> 16 & 255) + 151 * (p >> 8 & 255) + 28 * (p & 255)) >> 8;
-            }
-        }
+        int[] lumIn = prepareLuminance(in, w, inRows);
         for (int j = 0; j < rows; j++) {
             int ri = j + topRows, gy = y0 + j;
             if (grainAmt > 0) prepareGrainLattice(gy);
@@ -395,6 +390,17 @@ public class FilmLook {
                 out[j * w + x] = 0xFF000000 | clamp(r) << 16 | clamp(g) << 8 | clamp(b);
             }
         }
+    }
+
+    private int[] prepareLuminance(int[] input, int width, int rows) {
+        if (sharpAmt <= 0) return null;
+        int count = width * rows;
+        if (lumBuf == null || lumBuf.length < count) lumBuf = new int[count];
+        for (int i = 0; i < count; i++) {
+            int pixel = input[i];
+            lumBuf[i] = (77 * (pixel >> 16 & 255) + 151 * (pixel >> 8 & 255) + 28 * (pixel & 255)) >> 8;
+        }
+        return lumBuf;
     }
 
     private static int lerp(int a, int b, int c, int d, int wx, int wy) {

@@ -116,8 +116,9 @@ The watcher polls DCIM and its immediate subfolders every three seconds. New JPE
 are recorded in an app-private pending journal and processed one at a time, including
 when the app is minimized. Detected new or changing files interrupt an attempt at a
 processing boundary. It restarts after files stabilize and the card is quiet for
-15 seconds. There is also a 15-second pause between photos and three one-second pauses
-during each image. These pauses do not free processing buffers or guarantee cooling.
+15 seconds. There is also a 15-second pause between photos. During image processing,
+full resolution has up to three one-second pauses and half resolution has up to two,
+spaced through the image. These pauses do not free processing buffers or guarantee cooling.
 
 Polling is **not shutter detection**: processing can overlap a capture before a new
 JPEG appears or until an in-progress operation reaches a cancellation point. A caught

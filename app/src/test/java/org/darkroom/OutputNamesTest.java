@@ -11,8 +11,17 @@ import java.nio.file.Files;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class OutputNamesTest {
+    @Test public void recognizesLowercaseJpegExtensionsOnly() {
+        assertTrue(Pipeline.hasJpegExtension("photo.jpg"));
+        assertTrue(Pipeline.hasJpegExtension("photo.jpeg"));
+        assertFalse(Pipeline.hasJpegExtension("photo.jpg.tmp"));
+        assertFalse(Pipeline.hasJpegExtension("photo.arw"));
+    }
+
     @Rule public TemporaryFolder folder = new TemporaryFolder();
 
     @Test public void choosesPreferredNameWhenFree() throws IOException {

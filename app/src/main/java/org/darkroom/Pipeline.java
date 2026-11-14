@@ -39,7 +39,9 @@ public class Pipeline {
         boolean isCancelled();
     }
     public static final String PREFIX = "DRK";
-    private static final long QUARTER_PAUSE_MS = 1000;
+    private static final long PROCESSING_PAUSE_MS = 1000;
+    private static final int FULL_RES_PAUSES = 3;
+    private static final int HALF_RES_PAUSES = 2;
 
     // The camera card rejects long filenames, so outputs use 8.3 names such as DRK00123.JPG.
     public static File outputFor(File in) {
@@ -54,6 +56,10 @@ public class Pipeline {
     public static boolean isOutputName(String name) {
         String n = name.toLowerCase();
         return n.startsWith("dark_") || n.startsWith(PREFIX.toLowerCase());
+    }
+
+    static boolean hasJpegExtension(String lowercaseName) {
+        return lowercaseName.endsWith(".jpg") || lowercaseName.endsWith(".jpeg");
     }
 
     /** Pick a fresh 8.3 name, preserving any earlier complete or interrupted output. */
@@ -106,7 +112,8 @@ public class Pipeline {
         final BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inSampleSize = sample;
         try {
-            developRows(context, src, out, scratchDir, st, s, p, seed, dateImprint, new PixelSource() {
+            developRows(context, src, out, scratchDir, st, s, p, seed, dateImprint,
+                processingPauses(sample), new PixelSource() {
                 public int width() { return w; }
                 public int height() { return h; }
                 public void readRows(int top, int rows, int[] pixels) throws IOException {
@@ -134,8 +141,13 @@ public class Pipeline {
         void readRows(int top, int rows, int[] pixels) throws IOException;
     }
 
+    static int processingPauses(int sample) {
+        return sample == 1 ? FULL_RES_PAUSES : HALF_RES_PAUSES;
+    }
+
     private static void developRows(Context context, File glowFile, File out,
-            File scratchDir, FilmStock st, DevelopSettings s, Progress p, int seed, boolean dateImprint, PixelSource source)
+            File scratchDir, FilmStock st, DevelopSettings s, Progress p, int seed, boolean dateImprint,
+            int pauseCount, PixelSource source)
             throws IOException, InterruptedException {
         boolean directOutput = scratchDir == null;
         File tmp = out;
@@ -160,7 +172,7 @@ public class Pipeline {
             target = openOutput(context, tmp);
             fo = new BufferedOutputStream(target.stream, 1 << 16);
             JpegWriter jw = new JpegWriter(fo, W, H, 92, comment, exif);
-            writeDevelopedRows(source, look, imprint, jw, p);
+            writeDevelopedRows(source, look, imprint, jw, p, pauseCount);
 
             p.onStage("Saving", 97);
             checkCancelled(p);
@@ -212,7 +224,7 @@ public class Pipeline {
     }
 
     private static void writeDevelopedRows(PixelSource source, FilmLook look, DateImprint imprint,
-            JpegWriter writer, Progress progress) throws IOException, InterruptedException {
+            JpegWriter writer, Progress progress, int pauseCount) throws IOException, InterruptedException {
         int width = source.width(), height = source.height(), margin = look.margin();
         int stripRows = Math.max(8, Math.min(32, 100000 / width)) & ~1; // must stay even
         int[] input = null, output = null;
@@ -242,7 +254,8 @@ public class Pipeline {
             writer.writeRows(output, 0, width, rows);
             row += rows;
             progress.onStage("Film look " + width + "x" + height, 10 + (int) ((long) row * 85 / height));
-            if (row < height && nextPause < 4 && (long) row * 4 >= (long) height * nextPause) {
+            if (row < height && nextPause <= pauseCount
+                    && (long) row * (pauseCount + 1) >= (long) height * nextPause) {
                 nextPause++;
                 progress.onStage("Processing pause", 10 + (int) ((long) row * 85 / height));
                 pauseProcessing(progress);
@@ -251,7 +264,7 @@ public class Pipeline {
     }
 
     private static void pauseProcessing(Progress progress) throws InterruptedException {
-        for (int elapsed = 0; elapsed < QUARTER_PAUSE_MS; elapsed += 100) {
+        for (int elapsed = 0; elapsed < PROCESSING_PAUSE_MS; elapsed += 100) {
             if (progress.isCancelled()) throw new InterruptedException("Development cancelled");
             Thread.sleep(100);
         }

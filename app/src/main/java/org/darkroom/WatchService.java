@@ -224,7 +224,7 @@ public class WatchService extends Service {
     private boolean wanted(String name) {
         String n = name.toLowerCase();
         if (Pipeline.isOutputName(n)) return false;
-        return n.endsWith(".jpg") || n.endsWith(".jpeg");
+        return Pipeline.hasJpegExtension(n);
     }
 
     private static final class ScanState {
