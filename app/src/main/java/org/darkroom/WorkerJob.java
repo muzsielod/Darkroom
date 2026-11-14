@@ -70,9 +70,13 @@ final class WorkerJob {
         int[] a = b.getIntArray("settings");
         if (a == null || a.length != 8) throw new IllegalArgumentException("Invalid settings snapshot");
         DevelopSettings s = new DevelopSettings();
+        applySettingsValues(s, a);
+        return s;
+    }
+
+    static void applySettingsValues(DevelopSettings s, int[] a) {
         s.highlightTone=a[0]; s.shadowTone=a[1]; s.grain=a[2]; s.detail=a[3];
         s.halation=a[4]; s.contrast=a[5]; s.saturation=a[6]; s.highlightRolloff=a[7];
-        return s;
     }
 
     private WorkerJob() {}

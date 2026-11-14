@@ -58,14 +58,7 @@ public final class DevelopWorkerService extends Service {
                     public void onStage(String stage, int percent) {
                         if (percent == lastPercent && stage.equals(lastStage)) return;
                         lastPercent = percent; lastStage = stage;
-                        Message msg = Message.obtain(null, STAGE);
-                        Bundle data = new Bundle();
-                        data.putString("stage", stage); data.putInt("percent", percent);
-                        data.putLong("native", Debug.getNativeHeapAllocatedSize());
-                        data.putInt("pid", android.os.Process.myPid());
-                        msg.setData(data);
-                        try { reply.send(msg); }
-                        catch (RemoteException e) { cancelled = true; }
+                        sendProgress(reply, stage, percent);
                     }
                     public boolean isCancelled() { return cancelled; }
                 }, job.getBoolean("full"), job.getBoolean("imprint"));
@@ -84,6 +77,21 @@ public final class DevelopWorkerService extends Service {
         } catch (OutOfMemoryError e) {
             result = WorkerCompletion.MEMORY; error = "Worker out of memory";
         }
+        sendResult(reply, result, error);
+    }
+
+    private void sendProgress(Messenger reply, String stage, int percent) {
+        Message msg = Message.obtain(null, STAGE);
+        Bundle data = new Bundle();
+        data.putString("stage", stage); data.putInt("percent", percent);
+        data.putLong("native", Debug.getNativeHeapAllocatedSize());
+        data.putInt("pid", android.os.Process.myPid());
+        msg.setData(data);
+        try { reply.send(msg); }
+        catch (RemoteException e) { cancelled = true; }
+    }
+
+    private void sendResult(Messenger reply, int result, String error) {
         Message done = Message.obtain(null, RESULT);
         done.arg1 = result;
         Bundle details = new Bundle();

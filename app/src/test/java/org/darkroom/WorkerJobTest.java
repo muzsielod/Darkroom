@@ -28,5 +28,8 @@ public class WorkerJobTest {
         for (int i = 0; i < 8; i++) settings.setSliderValue(i, 11 + i);
         assertArrayEquals(new int[] { 11, 12, 13, 14, 15, 16, 17, 18 },
             WorkerJob.settingsValues(settings));
+        DevelopSettings decoded = new DevelopSettings();
+        WorkerJob.applySettingsValues(decoded, WorkerJob.settingsValues(settings));
+        assertArrayEquals(WorkerJob.settingsValues(settings), WorkerJob.settingsValues(decoded));
     }
 }
