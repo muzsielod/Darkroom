@@ -520,6 +520,30 @@ public class MainActivity extends Activity {
         int[] values = { settings.highlightTone, settings.shadowTone, settings.grain, settings.detail,
             settings.halation, settings.contrast, settings.saturation, settings.highlightRolloff };
         for (int i = 0; i < SLIDER_IDS.length; i++) bind(i, values[i]);
+        bindOutputOptions();
+        findViewById(R.id.settings_instructions).setFocusable(false);
+        final Button start = (Button) findViewById(R.id.start);
+        start.setText(WatchService.running ? "Stop watching" : "Start watching");
+        start.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (WatchService.running) stopWatching();
+                else startWatching();
+            }
+        });
+        for (int id : SETTING_ACTIONS) findViewById(id).setFocusableInTouchMode(true);
+        findViewById(R.id.fullres).setFocusableInTouchMode(true);
+        findViewById(R.id.back).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { goBack(); }
+        });
+        findViewById(R.id.s0).post(new Runnable() {
+            public void run() {
+                View slider = findViewById(R.id.s0);
+                if (screen == SETTINGS && slider != null) slider.requestFocus();
+            }
+        });
+    }
+
+    private void bindOutputOptions() {
         CheckBox cb = (CheckBox) findViewById(R.id.fullres);
         cb.setChecked(Prefs.fullRes(this));
         cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
@@ -538,26 +562,6 @@ public class MainActivity extends Activity {
                     activeDialog = new AlertDialog.Builder(MainActivity.this).setTitle("Setting not saved")
                         .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
                 }
-            }
-        });
-        findViewById(R.id.settings_instructions).setFocusable(false);
-        final Button start = (Button) findViewById(R.id.start);
-        start.setText(WatchService.running ? "Stop watching" : "Start watching");
-        start.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (WatchService.running) stopWatching();
-                else startWatching();
-            }
-        });
-        for (int id : SETTING_ACTIONS) findViewById(id).setFocusableInTouchMode(true);
-        cb.setFocusableInTouchMode(true);
-        findViewById(R.id.back).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { goBack(); }
-        });
-        findViewById(R.id.s0).post(new Runnable() {
-            public void run() {
-                View slider = findViewById(R.id.s0);
-                if (screen == SETTINGS && slider != null) slider.requestFocus();
             }
         });
     }

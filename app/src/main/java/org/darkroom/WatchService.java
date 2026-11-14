@@ -97,26 +97,7 @@ public class WatchService extends Service {
             status = "Safety stop: no photos will be developed. Review and acknowledge the interruption.";
             return START_NOT_STICKY;
         }
-        if (Prefs.diagnosticLogging(this)) {
-            try {
-                watchLog = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
-                info = "Diagnostic log: " + watchLog.file().getAbsolutePath();
-                if (!trace("WATCH START wake=partial-enabled; " + memorySnapshot() + "; " + batterySnapshot()))
-                    return START_NOT_STICKY;
-            } catch (IOException e) {
-                lastError = "Cannot create diagnostic log: " + e.getMessage();
-                Log.e("Darkroom", lastError, e);
-                stop = true;
-                stopSelf();
-                return START_NOT_STICKY;
-            } catch (SecurityException e) {
-                lastError = "Cannot create diagnostic log: " + e.toString();
-                Log.e("Darkroom", lastError, e);
-                stop = true;
-                stopSelf();
-                return START_NOT_STICKY;
-            }
-        }
+        if (!startDiagnosticLog()) return START_NOT_STICKY;
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:watch-processing");
         wakeLock.setReferenceCounted(false);
@@ -140,6 +121,27 @@ public class WatchService extends Service {
         worker = new Thread(new Runnable() { public void run() { work(); } });
         worker.start();
         return START_STICKY;
+    }
+
+    private boolean startDiagnosticLog() {
+        if (!Prefs.diagnosticLogging(this)) return true;
+        try {
+            watchLog = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
+            info = "Diagnostic log: " + watchLog.file().getAbsolutePath();
+            return trace("WATCH START wake=partial-enabled; " + memorySnapshot() + "; " + batterySnapshot());
+        } catch (IOException e) {
+            lastError = "Cannot create diagnostic log: " + e.getMessage();
+            Log.e("Darkroom", lastError, e);
+            stop = true;
+            stopSelf();
+            return false;
+        } catch (SecurityException e) {
+            lastError = "Cannot create diagnostic log: " + e.toString();
+            Log.e("Darkroom", lastError, e);
+            stop = true;
+            stopSelf();
+            return false;
+        }
     }
 
     private void startStyleMonitor() {
