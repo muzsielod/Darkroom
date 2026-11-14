@@ -80,21 +80,9 @@ public class FilmLook {
             grainCellX = null;
             grainWeightX = null;
         }
-        for (int i = 0; i < grainTone.length; i++) {
-            int shadows = smoothWeight(i * 256 / 48);
-            int highlights = smoothWeight((255 - i) * 256 / 48);
-            int envelope = shadows * highlights >> 8;
-            int floor = (int) Math.round(256 * st.grainFloor);
-            grainTone[i] = floor + ((256 - floor) * envelope >> 8);
-        }
+        prepareGrainTone(st);
         this.grainColour = (int) Math.round(256 * st.grainColor);
-        double satBase = s.saturation / 50.0;
-        for (int i = 0; i < 256; i++) {
-            double shadows = smoothWeight((128 - i) * 2) / 256.0;
-            double highlights = smoothWeight((i - 128) * 2) / 256.0;
-            double factor = Math.max(0, 1 + st.satShadow * shadows + st.satHigh * highlights);
-            satTab[i] = (int) Math.round(256 * satBase * factor);
-        }
+        prepareSaturationTable(st, s);
         this.mrg = (int) Math.round(256 * st.mixRG); this.mrb = (int) Math.round(256 * st.mixRB);
         this.mgr = (int) Math.round(256 * st.mixGR); this.mgb = (int) Math.round(256 * st.mixGB);
         this.mbr = (int) Math.round(256 * st.mixBR); this.mbg = (int) Math.round(256 * st.mixBG);
@@ -105,21 +93,45 @@ public class FilmLook {
         this.glowB = (int) Math.round(256 * st.halationB);
         this.glowRadius = Math.max(1, (int) Math.round(st.halationRadius * 800));
         this.glowAmt = s.halation * 3000 / 100;
-        double[] g = { st.gammaR, st.gammaG, st.gammaB };
-        double[] sh = { st.shadowR, st.shadowG, st.shadowB };
-        double[] hi = { st.highR, st.highG, st.highB };
+        prepareColorTables(st, s);
+    }
+
+    private void prepareGrainTone(FilmStock stock) {
+        for (int i = 0; i < grainTone.length; i++) {
+            int shadows = smoothWeight(i * 256 / 48);
+            int highlights = smoothWeight((255 - i) * 256 / 48);
+            int envelope = shadows * highlights >> 8;
+            int floor = (int) Math.round(256 * stock.grainFloor);
+            grainTone[i] = floor + ((256 - floor) * envelope >> 8);
+        }
+    }
+
+    private void prepareSaturationTable(FilmStock stock, DevelopSettings settings) {
+        double satBase = settings.saturation / 50.0;
+        for (int i = 0; i < 256; i++) {
+            double shadows = smoothWeight((128 - i) * 2) / 256.0;
+            double highlights = smoothWeight((i - 128) * 2) / 256.0;
+            double factor = Math.max(0, 1 + stock.satShadow * shadows + stock.satHigh * highlights);
+            satTab[i] = (int) Math.round(256 * satBase * factor);
+        }
+    }
+
+    private void prepareColorTables(FilmStock stock, DevelopSettings settings) {
+        double[] gamma = { stock.gammaR, stock.gammaG, stock.gammaB };
+        double[] shadow = { stock.shadowR, stock.shadowG, stock.shadowB };
+        double[] highlight = { stock.highR, stock.highG, stock.highB };
         int[][] luts = { lutR, lutG, lutB };
         for (int c = 0; c < 3; c++) {
             for (int i = 0; i < 256; i++) {
                 double t = i / 255.0;
-                t = 0.5 + (t - 0.5) * (s.contrast / 50.0);
-                if (t > 0.65 && s.highlightRolloff > 0) {
+                t = 0.5 + (t - 0.5) * (settings.contrast / 50.0);
+                if (t > 0.65 && settings.highlightRolloff > 0) {
                     double bright = t - 0.65;
-                    t = 0.65 + bright / (1 + bright * s.highlightRolloff / 50.0);
+                    t = 0.65 + bright / (1 + bright * settings.highlightRolloff / 50.0);
                 }
                 t = Math.max(0, Math.min(1, t));
-                t = st.black + t * (st.white - st.black);
-                double v = Math.pow(t, g[c]) + sh[c] * (1 - t) + hi[c] * t;
+                t = stock.black + t * (stock.white - stock.black);
+                double v = Math.pow(t, gamma[c]) + shadow[c] * (1 - t) + highlight[c] * t;
                 luts[c][i] = (int) (Math.max(0, Math.min(1, v)) * 255 + 0.5);
             }
         }
