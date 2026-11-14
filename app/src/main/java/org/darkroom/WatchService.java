@@ -360,18 +360,7 @@ public class WatchService extends Service {
                         if (generation < 0) continue;
                         boolean clearDiagnostic = false;
                         try {
-                            File output;
-                            synchronized (Pipeline.class) {
-                                if (stop || quiet.interrupted(generation)) throw new InterruptedException("Capture detected");
-                                MemoryGuard.check(this, f);
-                                output = Pipeline.unusedOutputFor(f);
-                                final String attemptDetails = recordAttempt(f, jobStock);
-                                if (watchLog != null && !trace("BEGIN " + attemptDetails + " attempt=" + attempt
-                                        + " output=" + output.getAbsolutePath() + "; " + memorySnapshot()))
-                                    throw new InterruptedException("Diagnostic log failed");
-                                WorkerClient.process(this, f, output, getExternalCacheDir(),
-                                    jobStock, jobSettings, watchProgress(f, attemptDetails, generation));
-                            }
+                            File output = developAttempt(f, jobStock, jobSettings, generation, attempt);
                             markPhotoComplete(f);
                             done++;
                             last = output.getName();
@@ -391,25 +380,27 @@ public class WatchService extends Service {
                             if (watchLog != null)
                                 trace("FAIL " + f.getAbsolutePath() + " attempt=" + attempt + " " + e.toString()
                                     + "; " + memorySnapshot());
-                            if (stop) break;
-                            if (e instanceof WorkerClient.WorkerFailure) {
+                            WatchRetryPolicy.Decision decision = WatchRetryPolicy.decide(stop, e, attempt, MAX_ATTEMPTS);
+                            if (decision == WatchRetryPolicy.Decision.STOPPED) break;
+                            if (decision == WatchRetryPolicy.Decision.WORKER_FAILURE) {
                                 updateFailure(e.getMessage());
                                 lastError = "Worker stopped; pending photos retained: " + e.getMessage();
                                 stop = true;
                                 stopSelf();
                                 break;
                             }
-                            if (e instanceof Pipeline.MemoryException || e instanceof MemoryGuard.LimitException) {
-                                if (e instanceof MemoryGuard.LimitException) clearDiagnostic = true;
+                            if (decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT
+                                    || decision == WatchRetryPolicy.Decision.MEMORY_PROCESSING) {
+                                if (decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT) clearDiagnostic = true;
                                 else updateFailure("Not enough memory during development");
-                                lastError = e instanceof MemoryGuard.LimitException
+                                lastError = decision == WatchRetryPolicy.Decision.MEMORY_PREFLIGHT
                                     ? e.getMessage() : "Not enough memory; watching stopped for safety";
                                 stop = true;
                                 stopSelf();
                                 break;
                             }
                             clearDiagnostic = true;
-                            if (attempt == MAX_ATTEMPTS) {
+                            if (decision == WatchRetryPolicy.Decision.EXHAUSTED) {
                                 lastError = "Error on " + f.getName() + ": " + e.getMessage();
                                 break;
                             }
@@ -478,6 +469,22 @@ public class WatchService extends Service {
             if (stop) throw new InterruptedException("Watching stopped");
             status = "Waiting for camera activity to settle before " + file.getName();
             Thread.sleep(Math.min(remaining, 1000));
+        }
+    }
+
+    private File developAttempt(File file, FilmStock stock, DevelopSettings settings,
+            long generation, int attempt) throws IOException, InterruptedException {
+        synchronized (Pipeline.class) {
+            if (stop || quiet.interrupted(generation)) throw new InterruptedException("Capture detected");
+            MemoryGuard.check(this, file);
+            File output = Pipeline.unusedOutputFor(file);
+            String details = recordAttempt(file, stock);
+            if (watchLog != null && !trace("BEGIN " + details + " attempt=" + attempt
+                    + " output=" + output.getAbsolutePath() + "; " + memorySnapshot()))
+                throw new InterruptedException("Diagnostic log failed");
+            WorkerClient.process(this, file, output, getExternalCacheDir(),
+                stock, settings, watchProgress(file, details, generation));
+            return output;
         }
     }
 

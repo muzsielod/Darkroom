@@ -24,7 +24,6 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.ListView;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -104,12 +103,12 @@ public class MainActivity extends Activity {
             + "A camera restart is possible; stop if hot or unstable. Logs and test JPEGs: Darkroom/LOGS. "
             + "Processing logs are " + (Prefs.diagnosticLogging(this) ? "enabled" : "disabled")
             + "; choosing photos for a test enables them.";
-        showCompactDiagnosticMenu("Diagnostic test", message,
+        CompactDiagnosticMenu.show(this, "Diagnostic test", message,
             new String[] { "Choose test", Prefs.diagnosticLogging(this) ? "Disable logs" : "Enable logs" },
             new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface dialog, int choice) {
                     if (choice == 0) {
-                        showCompactDiagnosticMenu("Choose test", "",
+                        CompactDiagnosticMenu.show(MainActivity.this, "Choose test", "",
                             new String[] { "Develop photos", "Decoder memory (one photo)",
                                 "Power settings (read only)", "Experimental wheel input" },
                             new DialogInterface.OnClickListener() {
@@ -133,67 +132,6 @@ public class MainActivity extends Activity {
             });
     }
 
-    private void showCompactDiagnosticMenu(String title, String message, String[] choices,
-            final DialogInterface.OnClickListener action) {
-        final ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(false);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int padding = (int) (6 * getResources().getDisplayMetrics().density + 0.5f);
-        content.setPadding(padding, padding, padding, padding);
-        scroll.addView(content);
-        if (message.length() > 0) {
-            TextView description = new TextView(this);
-            description.setTextSize(12);
-            description.setText(message);
-            content.addView(description);
-        }
-        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(scroll).create();
-        final Button[] buttons = new Button[choices.length + 1];
-        for (int i = 0; i < buttons.length; i++) {
-            final int choice = i;
-            Button button = new Button(this);
-            button.setText(i == choices.length ? "Cancel" : choices[i]);
-            button.setTextSize(12);
-            button.setMinHeight(0);
-            button.setMinimumHeight(0);
-            button.setPadding(padding, padding, padding, padding);
-            button.setFocusableInTouchMode(true);
-            button.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    dialog.dismiss();
-                    if (choice < buttons.length - 1) action.onClick(dialog, choice);
-                }
-            });
-            buttons[i] = button;
-            content.addView(button, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        }
-        dialog.setOnKeyListener(new DialogInterface.OnKeyListener() {
-            public boolean onKey(DialogInterface d, int keyCode, KeyEvent event) {
-                int key = effectiveKey(event);
-                if (isBackKey(key)) {
-                    if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) d.dismiss();
-                    return true;
-                }
-                boolean direction = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
-                    || key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
-                if (!direction && !isSelectKey(key)) return false;
-                if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-                int current = 0;
-                for (int i = 0; i < buttons.length; i++) if (buttons[i].hasFocus()) { current = i; break; }
-                if (direction) {
-                    int step = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
-                    buttons[(current + step + buttons.length) % buttons.length].requestFocus();
-                } else if (event.getRepeatCount() == 0) {
-                    buttons[current].performClick();
-                }
-                return true;
-            }
-        });
-        dialog.show();
-        buttons[0].requestFocus();
-    }
     private void showWheelInputDiagnostic() {
         new AlertDialog.Builder(this).setTitle("Experimental wheel input")
             .setMessage("This attempts up to four right/left wheel pairs at 30-second intervals, starting "
