@@ -965,14 +965,8 @@ public class MainActivity extends Activity {
             + (!stock.bw && !diagnosticSelection ? "\nColor film needs color source JPEGs." : ""));
         browseEntries = listEntries();
         browseHasUp = !dir.equals(root);
-        List<String> labels = new ArrayList<String>();
-        if (browseHasUp) labels.add("[ .. ]");
-        for (File f : browseEntries) {
-            if (f.isDirectory()) labels.add("[DIR] " + f.getName());
-            else labels.add((selected.contains(f) ? "[x] " : "[ ] ") + f.getName());
-        }
         final ListView list = (ListView) findViewById(R.id.list);
-        list.setAdapter(new ArrayAdapter<String>(this, R.layout.row, labels));
+        list.setAdapter(new ArrayAdapter<String>(this, R.layout.row, browseLabels()));
         list.setFocusable(true);
         list.setFocusableInTouchMode(true);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -992,15 +986,7 @@ public class MainActivity extends Activity {
             b.setFocusableInTouchMode(true);
         }
         next.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (selected.isEmpty()) Toast.makeText(MainActivity.this, "Select at least one photo", Toast.LENGTH_SHORT).show();
-                else if (diagnosticSelection && decoderSelection && selected.size() != 1)
-                    Toast.makeText(MainActivity.this, "Select exactly one photo for the decoder test", Toast.LENGTH_LONG).show();
-                else if (diagnosticSelection) {
-                    if (!showInterruptionIfPresent())
-                        startDiagnostic(new ArrayList<File>(selected), stock, settings, false, decoderSelection);
-                } else showProgress();
-            }
+            public void onClick(View v) { developSelectedPhotos(); }
         });
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { goBack(); }
@@ -1015,6 +1001,29 @@ public class MainActivity extends Activity {
                 if (list.getCount() > 0) list.setSelection(browsePosition);
             }
         });
+    }
+
+    private List<String> browseLabels() {
+        List<String> labels = new ArrayList<String>();
+        if (browseHasUp) labels.add("[ .. ]");
+        for (File f : browseEntries) {
+            if (f.isDirectory()) labels.add("[DIR] " + f.getName());
+            else labels.add((selected.contains(f) ? "[x] " : "[ ] ") + f.getName());
+        }
+        return labels;
+    }
+
+    private void developSelectedPhotos() {
+        if (selected.isEmpty()) {
+            Toast.makeText(this, "Select at least one photo", Toast.LENGTH_SHORT).show();
+        } else if (diagnosticSelection && decoderSelection && selected.size() != 1) {
+            Toast.makeText(this, "Select exactly one photo for the decoder test", Toast.LENGTH_LONG).show();
+        } else if (diagnosticSelection) {
+            if (!showInterruptionIfPresent())
+                startDiagnostic(new ArrayList<File>(selected), stock, settings, false, decoderSelection);
+        } else {
+            showProgress();
+        }
     }
 
     /** Step within the focused column, wrapping at its ends. */

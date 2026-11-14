@@ -85,16 +85,7 @@ final class DiagnosticQueue extends Thread {
             File dir = new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS");
             log = new DiagnosticLog(dir);
             logPath = log.file().getAbsolutePath();
-            log.write("START mode=" + (decoderOnly ? "decoder-only" : (repeat ? "repeat" : "initial")) + " photos=" + files.size()
-                + " film=" + stock.id + " resolution=" + (Prefs.fullRes(context) ? "full" : "half")
-                + " imprint=" + Prefs.dateImprint(context)
-                + " wake_modes=" + (decoderOnly ? "held" : "held,not-held"));
-            log.write("SETTINGS contrast=" + settings.contrast + " saturation=" + settings.saturation
-                + " detail=" + settings.detail + " grain=" + settings.grain + " halation=" + settings.halation
-                + " highlightTone=" + settings.highlightTone + " shadowTone=" + settings.shadowTone
-                + " highlightRolloff=" + settings.highlightRolloff);
-            log.write(decoderOnly ? "NOTE Decoder-only test; no JPEG output is created."
-                : "NOTE No shutter or hardware restart is simulated. Output is retained in LOGS.");
+            writeStartLog(log);
             monitor = new ManualCaptureMonitor();
             monitor.start();
             final ManualCaptureMonitor capture = monitor;
@@ -207,6 +198,19 @@ final class DiagnosticQueue extends Thread {
             error = result; finishedCancelled = wasCancelled; finished = true;
             if (listener != null) listener.onFinished(wasCancelled, result, logPath, repeat);
         } });
+    }
+
+    private void writeStartLog(DiagnosticLog log) throws IOException {
+        log.write("START mode=" + (decoderOnly ? "decoder-only" : (repeat ? "repeat" : "initial")) + " photos=" + files.size()
+            + " film=" + stock.id + " resolution=" + (Prefs.fullRes(context) ? "full" : "half")
+            + " imprint=" + Prefs.dateImprint(context)
+            + " wake_modes=" + (decoderOnly ? "held" : "held,not-held"));
+        log.write("SETTINGS contrast=" + settings.contrast + " saturation=" + settings.saturation
+            + " detail=" + settings.detail + " grain=" + settings.grain + " halation=" + settings.halation
+            + " highlightTone=" + settings.highlightTone + " shadowTone=" + settings.shadowTone
+            + " highlightRolloff=" + settings.highlightRolloff);
+        log.write(decoderOnly ? "NOTE Decoder-only test; no JPEG output is created."
+            : "NOTE No shutter or hardware restart is simulated. Output is retained in LOGS.");
     }
 
     private void testDecoder(File input, ManualCaptureMonitor capture, DiagnosticLog log)
