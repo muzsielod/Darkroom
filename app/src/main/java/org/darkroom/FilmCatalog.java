@@ -19,16 +19,31 @@ public final class FilmCatalog {
     public static synchronized List<FilmStock> all(Context c) {
         if (cache != null) return cache;
         List<FilmStock> films = new ArrayList<FilmStock>();
+        loadBuiltInFilms(c, films);
+        loadExternalFilms(films);
+        if (films.isEmpty()) {
+            Log.e("Darkroom", "No film profiles could be loaded; using neutral fallback");
+            films.add(new FilmStock("neutral", "Neutral", "No film look"));
+        }
+        sortFilms(films);
+        cache = films;
+        return films;
+    }
+
+    private static void loadBuiltInFilms(Context context, List<FilmStock> films) {
         try {
-            String[] names = c.getAssets().list("films");
+            String[] names = context.getAssets().list("films");
             for (int i = 0; names != null && i < names.length; i++) {
                 if (!names[i].endsWith(".film")) continue;
-                InputStream in = c.getAssets().open("films/" + names[i]);
+                InputStream in = context.getAssets().open("films/" + names[i]);
                 try { add(films, names[i], in, true); } finally { in.close(); }
             }
         } catch (IOException e) {
             Log.e("Darkroom", "Could not load built-in films", e);
         }
+    }
+
+    private static void loadExternalFilms(List<FilmStock> films) {
         File folder = new File(Environment.getExternalStorageDirectory(), "Darkroom/films");
         File[] files = folder.listFiles();
         if (files == null && folder.exists()) Log.w("Darkroom", "Cannot read film folder: " + folder);
@@ -41,13 +56,6 @@ public final class FilmCatalog {
                 Log.w("Darkroom", "Could not read film file: " + files[i], e);
             }
         }
-        if (films.isEmpty()) {
-            Log.e("Darkroom", "No film profiles could be loaded; using neutral fallback");
-            films.add(new FilmStock("neutral", "Neutral", "No film look"));
-        }
-        sortFilms(films);
-        cache = films;
-        return films;
     }
 
     static void sortFilms(List<FilmStock> films) {

@@ -112,11 +112,7 @@ final class DiagnosticQueue extends Thread {
                         if (cancelled) throw new InterruptedException("Cancelled");
                         if (dir.getUsableSpace() < 100L * 1024 * 1024)
                             throw new IOException("Less than 100 MiB free on diagnostic storage");
-                        long remaining;
-                        while ((remaining = capture.remaining()) > 0) {
-                            if (cancelled) throw new InterruptedException("Cancelled");
-                            Thread.sleep(Math.min(remaining, 1000));
-                        }
+                        waitForCaptureQuiet(capture);
                         final long generation = capture.readyGeneration();
                         if (generation < 0) { i--; continue; }
                         final File input = files.get(i);
@@ -221,11 +217,7 @@ final class DiagnosticQueue extends Thread {
         try {
             for (int i = 1; i <= 3; i++) {
                 if (cancelled) throw new InterruptedException("Cancelled");
-                long remaining;
-                while ((remaining = capture.remaining()) > 0) {
-                    if (cancelled) throw new InterruptedException("Cancelled");
-                    Thread.sleep(Math.min(remaining, 1000));
-                }
+                waitForCaptureQuiet(capture);
                 long generation = capture.readyGeneration();
                 if (generation < 0) { i--; continue; }
                 progress(i, "Testing decoder", 0);
@@ -252,6 +244,14 @@ final class DiagnosticQueue extends Thread {
             }
         } finally {
             if (lock.isHeld()) lock.release();
+        }
+    }
+
+    private void waitForCaptureQuiet(ManualCaptureMonitor capture) throws InterruptedException {
+        long remaining;
+        while ((remaining = capture.remaining()) > 0) {
+            if (cancelled) throw new InterruptedException("Cancelled");
+            Thread.sleep(Math.min(remaining, 1000));
         }
     }
 
