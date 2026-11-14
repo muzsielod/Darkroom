@@ -664,11 +664,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean handleKey(int key) {
-        int step = 0;
-        if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_LEFT
-                || key == KeyEvent.KEYCODE_PAGE_UP) step = -1;
-        else if (key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_DPAD_RIGHT
-                || key == KeyEvent.KEYCODE_PAGE_DOWN) step = 1;
+        int step = CameraKeys.direction(key);
         boolean vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN;
         boolean horizontal = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
 

@@ -236,21 +236,16 @@ public class ViewerActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode(), scan = event.getScanCode();
-        if (key == KeyEvent.KEYCODE_UNKNOWN && (scan == 516 || scan == 517)) {
+        if (CameraKeys.isShutter(key, scan)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) moveTaskToBack(true);
             return true;
         }
-        if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_DEL ||
-                key == KeyEvent.KEYCODE_FORWARD_DEL || key == KeyEvent.KEYCODE_ESCAPE ||
-                (key == KeyEvent.KEYCODE_UNKNOWN && scan == 595)) {
+        int effectiveKey = CameraKeys.effective(key, scan);
+        if (CameraKeys.isBack(effectiveKey)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) finish();
             return true;
         }
-        int direction = 0;
-        if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_UP ||
-                key == KeyEvent.KEYCODE_PAGE_UP || (key == KeyEvent.KEYCODE_UNKNOWN && scan == 634)) direction = -1;
-        if (key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_DOWN ||
-                key == KeyEvent.KEYCODE_PAGE_DOWN || (key == KeyEvent.KEYCODE_UNKNOWN && scan == 635)) direction = 1;
+        int direction = CameraKeys.direction(effectiveKey);
         if (direction != 0) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) step(direction);
             return true;

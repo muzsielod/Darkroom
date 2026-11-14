@@ -22,4 +22,14 @@ public class CameraKeysTest {
         assertTrue(CameraKeys.isSelect(KeyEvent.KEYCODE_ENTER));
         assertFalse(CameraKeys.isBack(KeyEvent.KEYCODE_UNKNOWN));
     }
+
+    @Test public void navigationDirectionsMatchTheCameraAndViewer() {
+        assertEquals(-1, CameraKeys.direction(KeyEvent.KEYCODE_DPAD_LEFT));
+        assertEquals(-1, CameraKeys.direction(KeyEvent.KEYCODE_DPAD_UP));
+        assertEquals(-1, CameraKeys.direction(KeyEvent.KEYCODE_PAGE_UP));
+        assertEquals(1, CameraKeys.direction(KeyEvent.KEYCODE_DPAD_RIGHT));
+        assertEquals(1, CameraKeys.direction(KeyEvent.KEYCODE_DPAD_DOWN));
+        assertEquals(1, CameraKeys.direction(KeyEvent.KEYCODE_PAGE_DOWN));
+        assertEquals(0, CameraKeys.direction(KeyEvent.KEYCODE_ENTER));
+    }
 }

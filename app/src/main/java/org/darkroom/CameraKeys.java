@@ -28,5 +28,13 @@ final class CameraKeys {
         return key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
     }
 
+    static int direction(int key) {
+        if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_UP
+                || key == KeyEvent.KEYCODE_PAGE_UP) return -1;
+        if (key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_DOWN
+                || key == KeyEvent.KEYCODE_PAGE_DOWN) return 1;
+        return 0;
+    }
+
     private CameraKeys() {}
 }
