@@ -20,11 +20,16 @@
                 android:textSize="13sp" android:text="Use the camera dial or arrow keys to choose an action. Output: DRKxxxxx.JPG next to each JPEG. DELETE = back."/>
         </LinearLayout>
     </ScrollView>
-    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-        android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
+    <ScrollView android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:fillViewport="true" android:focusable="false">
+    <LinearLayout android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical">
         <Button android:id="@+id/minimize" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp"
             android:textStyle="bold" android:text="Minimize"/>
+        <Button android:id="@+id/change_film" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp"
+            android:textStyle="bold" android:text="Change film"/>
         <Button android:id="@+id/view_photos" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp"
             android:textStyle="bold" android:text="View photos"/>
@@ -38,4 +43,5 @@
             android:layout_height="wrap_content" android:minHeight="0dp" android:textSize="12sp"
             android:textStyle="bold" android:text="Exit app"/>
     </LinearLayout>
+    </ScrollView>
 </LinearLayout>

@@ -46,7 +46,7 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final int HOME = 0, SETTINGS = 1, WATCH = 2, BROWSE = 3, BUSY = 5;
-    private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
+    private static final int[] WATCH_CONTROLS = { R.id.minimize, R.id.change_film, R.id.view_photos, R.id.recovery, R.id.stop, R.id.exit };
     private static final int[] SETTING_CONTROLS = {
         R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7
     };
@@ -430,14 +430,23 @@ public class MainActivity extends Activity {
         v.setStocks(stocks, indexOfStock());
         v.setListener(new CameraBackView.Listener() {
             public boolean onIndexChanged(int i) {
-                if (WatchService.running) {
-                    Toast.makeText(MainActivity.this, "Finish pending photos, then stop watching to change film", Toast.LENGTH_LONG).show();
+                FilmStock next = stocks.get(i);
+                try {
+                    if (WatchService.running) {
+                        if (!WatchService.changeFilm(next)) {
+                            Toast.makeText(MainActivity.this, "Finish pending photos and check camera storage before changing film", Toast.LENGTH_LONG).show();
+                            return false;
+                        }
+                    } else {
+                        Prefs.setStock(MainActivity.this, next.id);
+                    }
+                    stock = next;
+                    settings = Prefs.settings(MainActivity.this, stock);
+                    return true;
+                } catch (IllegalStateException e) {
+                    Toast.makeText(MainActivity.this, e.getMessage(), Toast.LENGTH_LONG).show();
                     return false;
                 }
-                stock = stocks.get(i);
-                Prefs.setStock(MainActivity.this, stock.id);
-                settings = Prefs.settings(MainActivity.this, stock);
-                return true;
             }
             public void onSelect(int i) { startWatching(); }
             public void onOptions(int i) { showSettings(); slideIn(1f); }
@@ -865,6 +874,9 @@ public class MainActivity extends Activity {
     private void showWatch() {
         screen = WATCH;
         setContentView(R.layout.screen_watch);
+        findViewById(R.id.change_film).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showHome(); }
+        });
         findViewById(R.id.view_photos).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openViewer(); }
         });

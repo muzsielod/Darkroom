@@ -59,7 +59,12 @@ When editing a slider, use the wheel or left/right to adjust it. Touch and track
 navigation are also supported where available. The viewer shows downsampled previews
 of DRK JPEGs in DCIM and immediate subfolders, newest first; reopen it to refresh.
 A missing JPEG end marker is reported as incomplete, but a marker does not prove a
-photo is undamaged. The watching screen and Options both offer **Stop watching**.
+photo is undamaged. When all detected watched photos have finished, choose **Change
+film** on the watching screen (or press Delete to return to the carousel) and select
+another film without stopping the watcher. Newly detected photos then use that film.
+Pending photos, storage read errors and recovery stops prevent film changes. Detection
+uses polling, so the boundary is when Darkroom detects a JPEG, not the shutter press.
+The watching screen and Options still offer **Stop watching**.
 
 ### Film adjustments
 

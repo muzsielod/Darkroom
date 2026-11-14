@@ -45,6 +45,7 @@ public class WatchService extends Service {
     public static volatile int done, percent, pendingCount;
     public static volatile int busyIndex, busyTotal;
     public static volatile boolean busy;
+    private static volatile WatchService active;
 
     private static final long POLL_MS = 3000;
     private static final long DCIM_WARNING_DELAY_MS = 30000;
@@ -61,6 +62,8 @@ public class WatchService extends Service {
     private final Map<String, Long> sizes = new HashMap<String, Long>();
     private final Map<String, Long> modified = new HashMap<String, Long>();
     private final Object wakeGuard = new Object();
+    private final Object styleGuard = new Object();
+    private long styleRevision;
     private final CaptureQuietPeriod quiet = new CaptureQuietPeriod(CAPTURE_QUIET_MS, SystemClock.elapsedRealtime());
     private PowerManager.WakeLock wakeLock;
     private int outstanding;
@@ -70,6 +73,7 @@ public class WatchService extends Service {
     private Thread styleMonitor;
     private PendingPhotos journal;
     private volatile DiagnosticLog watchLog;
+    private boolean scanFailed;
 
     private final Runnable poll = new Runnable() {
         public void run() {
@@ -81,6 +85,7 @@ public class WatchService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (running) return START_STICKY;
         running = true; stop = false; done = 0; percent = 0; last = ""; lastError = ""; info = "";
+        active = this;
         styleWarning = "";
         busy = false; busyIndex = 0; busyTotal = 0;
         SharedPreferences diagnostics = getSharedPreferences("processing-diagnostics", MODE_PRIVATE);
@@ -138,15 +143,16 @@ public class WatchService extends Service {
     }
 
     private void startStyleMonitor() {
-        final boolean bw = Prefs.stock(this).bw;
-        if (bw) return;
-        styleWarning = "Checking camera Creative Style...";
+        styleWarning = Prefs.stock(this).bw ? "" : "Checking camera Creative Style...";
         styleMonitor = new Thread(new Runnable() {
             public void run() {
                 while (!stop && !Thread.currentThread().isInterrupted()) {
+                    final long revision;
+                    synchronized (styleGuard) { revision = styleRevision; }
+                    final FilmStock stock = Prefs.stock(WatchService.this);
                     int style = CameraStyle.UNKNOWN;
                     try {
-                        style = CameraStyle.read(CameraStore.open());
+                        if (!stock.bw) style = CameraStyle.read(CameraStore.open());
                     } catch (CameraStore.Failure e) {
                         Log.w("Darkroom", "Creative Style check failed: " + e.getMessage());
                     } catch (RuntimeException e) {
@@ -154,10 +160,12 @@ public class WatchService extends Service {
                     } catch (LinkageError e) {
                         Log.w("Darkroom", "Creative Style check failed", e);
                     }
-                    final String warning = CameraStyle.warning(bw, style);
+                    final String warning = CameraStyle.warning(stock.bw, style);
                     h.post(new Runnable() {
                         public void run() {
-                            if (stop) return;
+                            synchronized (styleGuard) {
+                                if (stop || revision != styleRevision) return;
+                            }
                             boolean changed = !warning.equals(styleWarning);
                             styleWarning = warning;
                             if (changed && warning.length() > 0)
@@ -165,9 +173,29 @@ public class WatchService extends Service {
                         }
                     });
                     try {
-                        Thread.sleep(30000);
+                        synchronized (styleGuard) {
+                            if (revision == styleRevision) styleGuard.wait(30000);
+                        }
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
+                    }
+
+                    /** Called on the service/UI thread, so scanning and changing the selection are serialized. */
+                    static boolean changeFilm(FilmStock stock) {
+                        WatchService service = active;
+                        if (service == null || !running || recoveryBlocked || service.stop) return false;
+                        service.scan(false);
+                        synchronized (service.wakeGuard) {
+                            if (!FilmChangeGuard.canChange(running, service.stop, recoveryBlocked,
+                                    service.pending.size(), service.outstanding, service.scanFailed)) return false;
+                            Prefs.setStock(service, stock.id);
+                            synchronized (service.styleGuard) {
+                                service.styleRevision++;
+                                service.styleGuard.notifyAll();
+                            }
+                        }
+                        styleWarning = stock.bw ? "" : "Checking camera Creative Style...";
+                        return true;
                     }
                 }
             }
@@ -196,11 +224,13 @@ public class WatchService extends Service {
         Set<String> unreadable = new HashSet<String>();
         Set<String> observed = new HashSet<String>();
         boolean writing = false;
+        boolean failed = false;
         for (File d : ds) {
             File[] files = d.listFiles();
             if (files == null) {
                 String path = d.getAbsolutePath();
                 unreadable.add(path);
+                failed = true;
                 if (!unreadableFolders.contains(path)) {
                     Log.w("Darkroom", "Cannot read photo folder: " + path);
                     trace("WARNING Cannot read photo folder: " + path);
@@ -223,6 +253,7 @@ public class WatchService extends Service {
                             if (!trace("DETECTED " + path + " bytes=" + f.length()
                                     + " pending=" + pendingCount)) return;
                         } catch (RuntimeException e) {
+                            failed = true;
                             Log.e("Darkroom", "Cannot save pending photo " + path, e);
                             lastError = "Cannot save pending photo " + f.getName() + ": " + e.getMessage();
                             trace("FAIL Cannot save pending photo " + path + " " + e.toString());
@@ -263,6 +294,7 @@ public class WatchService extends Service {
         }
         unreadableFolders.clear();
         unreadableFolders.addAll(unreadable);
+        scanFailed = failed;
         quiet.scanFinished(writing || !unreadable.isEmpty(), SystemClock.elapsedRealtime());
         if (unreadable.contains(ds.get(0).getAbsolutePath())) {
             long now = SystemClock.elapsedRealtime();
@@ -528,6 +560,7 @@ public class WatchService extends Service {
         trace("WATCH STOP requested pending=" + pendingCount);
         stop = true;
         running = false;
+        if (active == this) active = null;
         recoveryBlocked = false;
         h.removeCallbacks(poll);
         synchronized (wakeGuard) {

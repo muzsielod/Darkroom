@@ -15,7 +15,10 @@ public class Prefs {
         for (FilmStock s : FilmCatalog.all(c)) if (s.id.equals(id)) return s;
         return FilmCatalog.all(c).get(0);
     }
-    public static void setStock(Context c, String id) { sp(c).edit().putString("stock", id).commit(); }
+    public static void setStock(Context c, String id) {
+        if (!sp(c).edit().putString("stock", id).commit())
+            throw new IllegalStateException("Could not save selected film");
+    }
 
     public static DevelopSettings settings(Context c) {
         return settings(c, stock(c));
