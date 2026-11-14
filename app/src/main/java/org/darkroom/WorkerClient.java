@@ -72,19 +72,7 @@ final class WorkerClient {
         receiver.start();
         final Messenger replies = new Messenger(new Handler(receiver.getLooper()) {
             @Override public void handleMessage(Message message) {
-                synchronized (monitor) {
-                    if (message.what == DevelopWorkerService.STAGE) {
-                        Bundle data = message.getData();
-                        stage = data.getString("stage"); percent = data.getInt("percent");
-                        pid = data.getInt("pid"); nativeBytes = data.getLong("native");
-                    } else if (message.what == DevelopWorkerService.RESULT && !resultReceived) {
-                        resultReceived = true; result = message.arg1;
-                        error = message.getData().getString("error");
-                        pid = message.getData().getInt("pid");
-                        nativeBytes = message.getData().getLong("native");
-                    }
-                    monitor.notifyAll();
-                }
+                receiveMessage(message);
             }
         });
         boolean bound = false, started = false, interrupted = false;
@@ -146,16 +134,7 @@ final class WorkerClient {
                     }
                 }
             }
-            String problem = WorkerCompletion.problem(resultReceived, dead, result);
-            if (problem != null) throw new WorkerFailure(problem);
-            if (callbackFailure != null) throw callbackFailure;
-            if (progress instanceof MemoryProgress)
-                ((MemoryProgress) progress).onWorkerExit(pid, nativeBytes);
-            if (result == WorkerCompletion.CANCELLED || interrupted)
-                throw new InterruptedException("Development cancelled");
-            if (result == WorkerCompletion.MEMORY) throw new MemoryGuard.LimitException(error);
-            if (result == WorkerCompletion.INTERNAL) throw new WorkerFailure(error);
-            if (result != WorkerCompletion.OK) throw new IOException(error);
+            complete(progress, callbackFailure, interrupted);
         } finally {
             if (started && !dead) unsafeToStart = true;
             if (linked) {
@@ -168,6 +147,36 @@ final class WorkerClient {
             receiver.quit();
             if (interrupted) Thread.currentThread().interrupt();
         }
+    }
+
+    private void receiveMessage(Message message) {
+        synchronized (monitor) {
+            if (message.what == DevelopWorkerService.STAGE) {
+                Bundle data = message.getData();
+                stage = data.getString("stage"); percent = data.getInt("percent");
+                pid = data.getInt("pid"); nativeBytes = data.getLong("native");
+            } else if (message.what == DevelopWorkerService.RESULT && !resultReceived) {
+                resultReceived = true; result = message.arg1;
+                error = message.getData().getString("error");
+                pid = message.getData().getInt("pid");
+                nativeBytes = message.getData().getLong("native");
+            }
+            monitor.notifyAll();
+        }
+    }
+
+    private void complete(Pipeline.Progress progress, RuntimeException callbackFailure, boolean interrupted)
+            throws IOException, InterruptedException {
+        String problem = WorkerCompletion.problem(resultReceived, dead, result);
+        if (problem != null) throw new WorkerFailure(problem);
+        if (callbackFailure != null) throw callbackFailure;
+        if (progress instanceof MemoryProgress)
+            ((MemoryProgress) progress).onWorkerExit(pid, nativeBytes);
+        if (result == WorkerCompletion.CANCELLED || interrupted)
+            throw new InterruptedException("Development cancelled");
+        if (result == WorkerCompletion.MEMORY) throw new MemoryGuard.LimitException(error);
+        if (result == WorkerCompletion.INTERNAL) throw new WorkerFailure(error);
+        if (result != WorkerCompletion.OK) throw new IOException(error);
     }
 
     private WorkerClient() {}

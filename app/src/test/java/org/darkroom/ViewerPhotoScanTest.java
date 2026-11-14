@@ -5,6 +5,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ViewerPhotoScanTest {
+    @Test public void previewSamplingKeepsBothDimensionsWithinLimit() {
+        assertEquals(1, ViewerActivity.previewSampleSize(1280, 900));
+        assertEquals(2, ViewerActivity.previewSampleSize(1281, 900));
+        assertEquals(4, ViewerActivity.previewSampleSize(600, 4000));
+        assertEquals(8, ViewerActivity.previewSampleSize(6016, 4016));
+    }
+
     @Test public void findsDevelopedPhotosInDcimAndImmediateFoldersNewestFirst() throws Exception {
         File root = File.createTempFile("darkroom-viewer", "test");
         assertTrue(root.delete());

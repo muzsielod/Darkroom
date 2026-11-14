@@ -94,83 +94,8 @@ final class DiagnosticQueue extends Thread {
                 testDecoder(files.get(0), capture, record);
                 log.write("COMPLETE decoder-only test completed");
             } else {
-            int round = 0;
-            do {
-                round++;
-                for (int mode = 0; mode < 2; mode++) {
-                    boolean held = mode == 0;
-                    for (int i = 0; i < files.size(); i++) {
-                        if (cancelled) throw new InterruptedException("Cancelled");
-                        if (dir.getUsableSpace() < 100L * 1024 * 1024)
-                            throw new IOException("Less than 100 MiB free on diagnostic storage");
-                        waitForCaptureQuiet(capture);
-                        final long generation = capture.readyGeneration();
-                        if (generation < 0) { i--; continue; }
-                        final File input = files.get(i);
-                        final int current = mode * files.size() + i + 1;
-                        MemoryGuard.check(context, input);
-                        final File output = unusedOutput(dir);
-                        final String run = "round=" + round + " item=" + current + "/" + total
-                            + " wake=" + (held ? "held" : "not-held")
-                            + " input=" + input.getAbsolutePath() + " bytes=" + input.length()
-                            + " output=" + output.getName();
-                        record.write("BEGIN " + run + "; " + memory());
-                        PowerManager.WakeLock lock = null;
-                        try {
-                            if (held) {
-                                PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-                                lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:diagnostic");
-                                lock.acquire();
-                            }
-                            final long started = SystemClock.elapsedRealtime();
-                            synchronized (Pipeline.class) {
-                                WorkerClient.process(context, input, output, context.getExternalCacheDir(), stock, settings,
-                                    new WorkerClient.MemoryProgress() {
-                                        private int milestone = -1;
-                                        private String lastStage = "";
-                                        private int memoryMilestone = -1;
-                                        public void onWorkerMemory(int pid, long bytes, String workerStage, int pct) {
-                                            int m = pct / 10;
-                                            if (m == memoryMilestone) return;
-                                            memoryMilestone = m;
-                                            try { record.write("WORKER " + run + " pid=" + pid + " native=" + bytes
-                                                + " stage=" + workerStage + " percent=" + pct); }
-                                            catch (IOException e) { throw new LogFailure(e); }
-                                        }
-                                        public void onWorkerExit(int pid, long bytes) {
-                                            try { record.write("WORKER_EXIT " + run + " pid=" + pid
-                                                + " final_native=" + bytes + "; parent_" + memory()); }
-                                            catch (IOException e) { throw new LogFailure(e); }
-                                        }
-                                        public void onStage(String next, int pct) {
-                                            progress(current, next, pct);
-                                            int m = pct / 10;
-                                            if (m != milestone || !next.equals(lastStage)) {
-                                                milestone = m; lastStage = next;
-                                                try { record.write("STAGE " + run + " " + next + " " + pct
-                                                    + "% elapsed_ms=" + (SystemClock.elapsedRealtime() - started)
-                                                    + "; " + memory()); }
-                                                catch (IOException e) { throw new LogFailure(e); }
-                                            }
-                                        }
-                                        public boolean isCancelled() {
-                                            return cancelled || capture.interrupted(generation);
-                                        }
-                                    });
-                            }
-                            if (!completeJpeg(output)) throw new IOException("Output JPEG has no end marker: " + output);
-                            record.write("SUCCESS " + run + " output_bytes=" + output.length()
-                                + " elapsed_ms=" + (SystemClock.elapsedRealtime() - started) + "; " + memory());
-                        } finally {
-                            if (lock != null && lock.isHeld()) lock.release();
-                        }
-                        if (cancelled) throw new InterruptedException("Cancelled");
-                        progress(current, "Pausing between tests", 100);
-                        Thread.sleep(15000);
-                    }
-                }
-            } while (repeat && !cancelled);
-            log.write("COMPLETE initial test completed");
+                runDevelopmentTests(dir, capture, record);
+                log.write("COMPLETE initial test completed");
             }
         } catch (InterruptedException e) {
             if (!cancelled) failure = "Interrupted by camera activity or sleep: " + e.getMessage();
@@ -198,6 +123,86 @@ final class DiagnosticQueue extends Thread {
             error = result; finishedCancelled = wasCancelled; finished = true;
             if (listener != null) listener.onFinished(wasCancelled, result, logPath, repeat);
         } });
+    }
+
+    private void runDevelopmentTests(File dir, final ManualCaptureMonitor capture,
+            final DiagnosticLog record) throws IOException, InterruptedException {
+        int round = 0;
+        do {
+            round++;
+            for (int mode = 0; mode < 2; mode++) {
+                boolean held = mode == 0;
+                for (int i = 0; i < files.size(); i++) {
+                    if (cancelled) throw new InterruptedException("Cancelled");
+                    if (dir.getUsableSpace() < 100L * 1024 * 1024)
+                        throw new IOException("Less than 100 MiB free on diagnostic storage");
+                    waitForCaptureQuiet(capture);
+                    final long generation = capture.readyGeneration();
+                    if (generation < 0) { i--; continue; }
+                    final File input = files.get(i);
+                    final int current = mode * files.size() + i + 1;
+                    MemoryGuard.check(context, input);
+                    final File output = unusedOutput(dir);
+                    final String run = "round=" + round + " item=" + current + "/" + total
+                        + " wake=" + (held ? "held" : "not-held")
+                        + " input=" + input.getAbsolutePath() + " bytes=" + input.length()
+                        + " output=" + output.getName();
+                    record.write("BEGIN " + run + "; " + memory());
+                    PowerManager.WakeLock lock = null;
+                    try {
+                        if (held) {
+                            PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                            lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:diagnostic");
+                            lock.acquire();
+                        }
+                        final long started = SystemClock.elapsedRealtime();
+                        synchronized (Pipeline.class) {
+                            WorkerClient.process(context, input, output, context.getExternalCacheDir(), stock, settings,
+                                new WorkerClient.MemoryProgress() {
+                                    private int milestone = -1;
+                                    private String lastStage = "";
+                                    private int memoryMilestone = -1;
+                                    public void onWorkerMemory(int pid, long bytes, String workerStage, int pct) {
+                                        int m = pct / 10;
+                                        if (m == memoryMilestone) return;
+                                        memoryMilestone = m;
+                                        try { record.write("WORKER " + run + " pid=" + pid + " native=" + bytes
+                                            + " stage=" + workerStage + " percent=" + pct); }
+                                        catch (IOException e) { throw new LogFailure(e); }
+                                    }
+                                    public void onWorkerExit(int pid, long bytes) {
+                                        try { record.write("WORKER_EXIT " + run + " pid=" + pid
+                                            + " final_native=" + bytes + "; parent_" + memory()); }
+                                        catch (IOException e) { throw new LogFailure(e); }
+                                    }
+                                    public void onStage(String next, int pct) {
+                                        progress(current, next, pct);
+                                        int m = pct / 10;
+                                        if (m != milestone || !next.equals(lastStage)) {
+                                            milestone = m; lastStage = next;
+                                            try { record.write("STAGE " + run + " " + next + " " + pct
+                                                + "% elapsed_ms=" + (SystemClock.elapsedRealtime() - started)
+                                                + "; " + memory()); }
+                                            catch (IOException e) { throw new LogFailure(e); }
+                                        }
+                                    }
+                                    public boolean isCancelled() {
+                                        return cancelled || capture.interrupted(generation);
+                                    }
+                                });
+                        }
+                        if (!completeJpeg(output)) throw new IOException("Output JPEG has no end marker: " + output);
+                        record.write("SUCCESS " + run + " output_bytes=" + output.length()
+                            + " elapsed_ms=" + (SystemClock.elapsedRealtime() - started) + "; " + memory());
+                    } finally {
+                        if (lock != null && lock.isHeld()) lock.release();
+                    }
+                    if (cancelled) throw new InterruptedException("Cancelled");
+                    progress(current, "Pausing between tests", 100);
+                    Thread.sleep(15000);
+                }
+            }
+        } while (repeat && !cancelled);
     }
 
     private void writeStartLog(DiagnosticLog log) throws IOException {

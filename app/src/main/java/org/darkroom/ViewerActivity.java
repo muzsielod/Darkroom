@@ -171,11 +171,7 @@ public class ViewerActivity extends Activity {
                             error = "Cannot read this photo.";
                         } else {
                             BitmapFactory.Options options = new BitmapFactory.Options();
-                            options.inSampleSize = 1;
-                            while (bounds.outWidth / options.inSampleSize > 1280 ||
-                                    bounds.outHeight / options.inSampleSize > 1280) {
-                                options.inSampleSize *= 2;
-                            }
+                            options.inSampleSize = previewSampleSize(bounds.outWidth, bounds.outHeight);
                             options.inPreferredConfig = Bitmap.Config.RGB_565;
                             result = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
                             if (result == null) error = "Cannot decode this photo.";
@@ -211,6 +207,12 @@ public class ViewerActivity extends Activity {
                 });
             }
         });
+    }
+
+    static int previewSampleSize(int width, int height) {
+        int sample = 1;
+        while (width / sample > 1280 || height / sample > 1280) sample *= 2;
+        return sample;
     }
 
     private static boolean hasEndMarker(File file) throws IOException {
