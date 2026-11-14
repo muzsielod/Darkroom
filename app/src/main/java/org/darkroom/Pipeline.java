@@ -151,13 +151,7 @@ public class Pipeline {
         try {
             int W = source.width(), H = source.height();
             if (W <= 0 || H <= 0) throw new IOException("Invalid image dimensions");
-            DateImprint imprint = null;
-            if (context != null && dateImprint) {
-                ExifInterface exif = new ExifInterface(glowFile.getAbsolutePath());
-                String date = DateImprint.format(exif.getAttribute("DateTimeOriginal"),
-                    exif.getAttribute(ExifInterface.TAG_DATETIME));
-                imprint = new DateImprint(date, W, H);
-            }
+            DateImprint imprint = prepareDateImprint(context, glowFile, dateImprint, W, H);
             FilmLook look = new FilmLook(st, s, seed, W, H);
             if (look.wantsGlow()) prepareHalation(glowFile, look, p);
             checkCancelled(p);
@@ -181,6 +175,15 @@ public class Pipeline {
             if (!directOutput) tmp.delete();
             if (target != null) target.cleanup();
         }
+    }
+
+    private static DateImprint prepareDateImprint(Context context, File source, boolean enabled,
+            int width, int height) throws IOException {
+        if (context == null || !enabled) return null;
+        ExifInterface exif = new ExifInterface(source.getAbsolutePath());
+        String date = DateImprint.format(exif.getAttribute("DateTimeOriginal"),
+            exif.getAttribute(ExifInterface.TAG_DATETIME));
+        return new DateImprint(date, width, height);
     }
 
     private static void prepareHalation(File source, FilmLook look, Progress progress)
@@ -242,11 +245,15 @@ public class Pipeline {
             if (row < height && nextPause < 4 && (long) row * 4 >= (long) height * nextPause) {
                 nextPause++;
                 progress.onStage("Processing pause", 10 + (int) ((long) row * 85 / height));
-                for (int elapsed = 0; elapsed < QUARTER_PAUSE_MS; elapsed += 100) {
-                    if (progress.isCancelled()) throw new InterruptedException("Development cancelled");
-                    Thread.sleep(100);
-                }
+                pauseProcessing(progress);
             }
+        }
+    }
+
+    private static void pauseProcessing(Progress progress) throws InterruptedException {
+        for (int elapsed = 0; elapsed < QUARTER_PAUSE_MS; elapsed += 100) {
+            if (progress.isCancelled()) throw new InterruptedException("Development cancelled");
+            Thread.sleep(100);
         }
     }
 

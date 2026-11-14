@@ -54,6 +54,25 @@ public class PipelineRowsTest {
         }
     }
 
+    @Test public void cancellationDuringProcessingPauseStopsBeforeNextStrip() throws Exception {
+        int width = 17, height = 100;
+        int[] pixels = new int[width * height];
+        final List<String> stages = new ArrayList<String>();
+        Pipeline.Progress progress = new Pipeline.Progress() {
+            public void onStage(String stage, int percent) { stages.add(stage); }
+            public boolean isCancelled() { return stages.contains("Processing pause"); }
+        };
+        try {
+            writeRows(source(width, height, pixels),
+                new FilmLook(new FilmStock("test", "Test", ""), new DevelopSettings(), 1, width, height),
+                new JpegWriter(new ByteArrayOutputStream(), width, height, 92), progress);
+            fail("Expected cancellation during processing pause");
+        } catch (InvocationTargetException e) {
+            assertTrue(e.getCause() instanceof InterruptedException);
+            assertEquals("Processing pause", stages.get(stages.size() - 1));
+        }
+    }
+
     private static Object source(final int width, final int height, final int[] pixels) throws Exception {
         Class<?> type = Class.forName("org.darkroom.Pipeline$PixelSource");
         return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },

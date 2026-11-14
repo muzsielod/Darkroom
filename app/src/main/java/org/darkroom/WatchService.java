@@ -150,28 +150,7 @@ public class WatchService extends Service {
                     final long revision;
                     synchronized (styleGuard) { revision = styleRevision; }
                     final FilmStock stock = Prefs.stock(WatchService.this);
-                    int style = CameraStyle.UNKNOWN;
-                    try {
-                        if (!stock.bw) style = CameraStyle.read(CameraStore.open());
-                    } catch (CameraStore.Failure e) {
-                        Log.w("Darkroom", "Creative Style check failed: " + e.getMessage());
-                    } catch (RuntimeException e) {
-                        Log.w("Darkroom", "Creative Style check failed", e);
-                    } catch (LinkageError e) {
-                        Log.w("Darkroom", "Creative Style check failed", e);
-                    }
-                    final String warning = CameraStyle.warning(stock.bw, style);
-                    h.post(new Runnable() {
-                        public void run() {
-                            synchronized (styleGuard) {
-                                if (stop || revision != styleRevision) return;
-                            }
-                            boolean changed = !warning.equals(styleWarning);
-                            styleWarning = warning;
-                            if (changed && warning.length() > 0)
-                                Toast.makeText(WatchService.this, warning, Toast.LENGTH_LONG).show();
-                        }
-                    });
+                    postStyleWarning(revision, readStyleWarning(stock));
                     try {
                         synchronized (styleGuard) {
                             if (revision == styleRevision) styleGuard.wait(30000);
@@ -185,6 +164,34 @@ public class WatchService extends Service {
         }, "darkroom-style-check");
         styleMonitor.setDaemon(true);
         styleMonitor.start();
+    }
+
+    private String readStyleWarning(FilmStock stock) {
+        int style = CameraStyle.UNKNOWN;
+        try {
+            if (!stock.bw) style = CameraStyle.read(CameraStore.open());
+        } catch (CameraStore.Failure e) {
+            Log.w("Darkroom", "Creative Style check failed: " + e.getMessage());
+        } catch (RuntimeException e) {
+            Log.w("Darkroom", "Creative Style check failed", e);
+        } catch (LinkageError e) {
+            Log.w("Darkroom", "Creative Style check failed", e);
+        }
+        return CameraStyle.warning(stock.bw, style);
+    }
+
+    private void postStyleWarning(final long revision, final String warning) {
+        h.post(new Runnable() {
+            public void run() {
+                synchronized (styleGuard) {
+                    if (stop || revision != styleRevision) return;
+                }
+                boolean changed = !warning.equals(styleWarning);
+                styleWarning = warning;
+                if (changed && warning.length() > 0)
+                    Toast.makeText(WatchService.this, warning, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     /** Called on the service/UI thread, so scanning and changing the selection are serialized. */
@@ -346,12 +353,7 @@ public class WatchService extends Service {
                             + " shadowTone=" + jobSettings.shadowTone + " highlightRolloff=" + jobSettings.highlightRolloff
                             + " imprint=" + Prefs.dateImprint(this))) break;
                     for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
-                        long remaining;
-                        while ((remaining = quiet.remaining(SystemClock.elapsedRealtime())) > 0) {
-                            if (stop) throw new InterruptedException("Watching stopped");
-                            status = "Waiting for camera activity to settle before " + f.getName();
-                            Thread.sleep(Math.min(remaining, 1000));
-                        }
+                        waitForCaptureQuiet(f);
                         final long generation = quiet.readyGeneration(SystemClock.elapsedRealtime());
                         if (generation < 0) continue;
                         boolean clearDiagnostic = false;
@@ -386,13 +388,7 @@ public class WatchService extends Service {
                                         }
                                     });
                             }
-                            journal.remove(f.getAbsolutePath());
-                            synchronized (wakeGuard) {
-                                pending.remove(f.getAbsolutePath());
-                                sizes.remove(f.getAbsolutePath());
-                                modified.remove(f.getAbsolutePath());
-                                pendingCount = pending.size();
-                            }
+                            markPhotoComplete(f);
                             done++;
                             last = output.getName();
                             if (watchLog != null)
@@ -479,6 +475,25 @@ public class WatchService extends Service {
                 outstanding = 0;
                 busy = false;
                 releaseIfIdle();
+            }
+
+            private void waitForCaptureQuiet(File file) throws InterruptedException {
+                long remaining;
+                while ((remaining = quiet.remaining(SystemClock.elapsedRealtime())) > 0) {
+                    if (stop) throw new InterruptedException("Watching stopped");
+                    status = "Waiting for camera activity to settle before " + file.getName();
+                    Thread.sleep(Math.min(remaining, 1000));
+                }
+            }
+
+            private void markPhotoComplete(File file) {
+                journal.remove(file.getAbsolutePath());
+                synchronized (wakeGuard) {
+                    pending.remove(file.getAbsolutePath());
+                    sizes.remove(file.getAbsolutePath());
+                    modified.remove(file.getAbsolutePath());
+                    pendingCount = pending.size();
+                }
             }
 
             if (journal != null) journal.close();
