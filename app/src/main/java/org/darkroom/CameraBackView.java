@@ -222,11 +222,17 @@ public class CameraBackView extends View {
         if (leather != null) c.drawBitmap(leather, 0, 0, null); else c.drawColor(0xFF1C1C1C);
         int n = stocks.size();
         if (n == 0) return;
+        float hintSize = Math.max(11 * density, h * 0.032f);
+        drawNavigationHints(c, w, h, n, hintSize);
+        drawCarousel(c, w, n);
+        drawFilmPosition(c, w, n, hintSize);
 
-        // edge hints (get brighter while pulling)
+        if (animating) postInvalidateDelayed(16);
+    }
+
+    private void drawNavigationHints(Canvas c, int w, int h, int n, float hs) {
         float pullY = Math.min(1f, Math.abs(offY) / (h * 0.12f));
         int base = 0x70, topA = offY < 0 ? (int) (base + (255 - base) * pullY) : base, botA = offY > 0 ? (int) (base + (255 - base) * pullY) : base;
-        float hs = Math.max(11 * density, h * 0.032f);
         textMid(c, "OPTIONS", cx, hintTopY, hs, topA << 24 | 0xC8C8C8, Typeface.SANS_SERIF);
         chevron(c, cx, hintTopY + hs * 1.15f, hs * 0.45f, 0, -1, topA << 24 | 0xC8C8C8);
         chevron(c, cx, hintBotY - hs * 1.45f, hs * 0.45f, 0, 1, botA << 24 | 0xC8C8C8);
@@ -235,8 +241,9 @@ public class CameraBackView extends View {
             chevron(c, w * 0.035f, h / 2f, hs * 0.5f, -1, 0, 0x70C8C8C8);
             chevron(c, w * 0.965f, h / 2f, hs * 0.5f, 1, 0, 0x70C8C8C8);
         }
+    }
 
-        // slides (previous / current / next, wrapping around)
+    private void drawCarousel(Canvas c, int w, int n) {
         float vy = offY * 0.5f;
         drawSlide(c, stocks.get(index), offX, vy);
         if (n > 1) {
@@ -244,14 +251,14 @@ public class CameraBackView extends View {
             else if (offX < 0) drawSlide(c, stocks.get((index + 1) % n), offX + w, vy);
         }
         textMid(c, "TAP / OK = LOAD FILM", cx + offX, loadY + vy, Math.max(10 * density, labelH * 0.36f), 0xFFE0A030, Typeface.SANS_SERIF);
+    }
 
-        // position dots (or a counter when there are many films)
+    private void drawFilmPosition(Canvas c, int w, int n, float hs) {
         if (n <= 9) {
             float gap = Math.max(14 * density, w * 0.03f), x0 = cx - gap * (n - 1) / 2f, dr = Math.max(3f, 3.2f * density);
             for (int i = 0; i < n; i++) { fill(i == index ? 0xFFE0A030 : 0xFF555555); c.drawCircle(x0 + i * gap, dotsY, i == index ? dr * 1.3f : dr, p); }
         } else textMid(c, (index + 1) + " / " + n, cx, dotsY, hs, 0xFFAAAAAA, Typeface.MONOSPACE);
 
-        if (animating) postInvalidateDelayed(16);
     }
 
     // ------------------------------------------------------------------ motion
