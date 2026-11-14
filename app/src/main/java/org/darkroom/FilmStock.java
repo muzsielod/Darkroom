@@ -48,6 +48,13 @@ public class FilmStock {
         FilmStock s = new FilmStock(id, name, p.getProperty("description", "").trim());
         s.builtIn = builtIn;
         s.order = (int) num(p, "order", 100);
+        readToneAndEffects(p, s);
+        readProfileRevisionAndRolloff(p, s);
+        readArtwork(p, s);
+        return s;
+    }
+
+    private static void readToneAndEffects(Properties p, FilmStock s) {
         s.contrast = num(p, "contrast", s.contrast); s.black = num(p, "black", s.black);
         s.white = num(p, "white", s.white); s.sat = num(p, "sat", s.sat);
         s.gammaR = num(p, "gammaR", 1); s.gammaG = num(p, "gammaG", 1); s.gammaB = num(p, "gammaB", 1);
@@ -65,6 +72,9 @@ public class FilmStock {
         s.halationR = Math.max(0, Math.min(1, num(p, "halationR", s.halationR)));
         s.halationG = Math.max(0, Math.min(1, num(p, "halationG", s.halationG)));
         s.halationB = Math.max(0, Math.min(1, num(p, "halationB", s.halationB)));
+    }
+
+    private static void readProfileRevisionAndRolloff(Properties p, FilmStock s) {
         double revision = num(p, "profileRevision", 1);
         if (Double.isNaN(revision) || Double.isInfinite(revision)
                 || revision < 1 || revision > Integer.MAX_VALUE || revision != Math.floor(revision)) {
@@ -77,12 +87,14 @@ public class FilmStock {
             throw new IllegalArgumentException("highlightRolloff must be an integer from 0 to 100");
         }
         s.highlightRolloff = (int) rolloff;
+    }
+
+    private static void readArtwork(Properties p, FilmStock s) {
         String logo = p.getProperty("logo");
         if (logo != null && logo.trim().length() > 0) s.logo = logo.trim();
         s.artwork = p.getProperty("artwork", "").trim();
         String accent = p.getProperty("accent");
         if (accent != null) s.accent = 0xFF000000 | (int) Long.parseLong(accent.trim(), 16);
-        return s;
     }
 
     private static double num(Properties p, String key, double def) {
