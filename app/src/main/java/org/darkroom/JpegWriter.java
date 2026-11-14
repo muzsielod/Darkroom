@@ -99,6 +99,12 @@ public class JpegWriter {
     private void header() throws IOException {
         w16(0xFFD8);
         w16(0xFFE0); w16(16); os.write(new byte[] { 'J','F','I','F',0, 1,1, 0, 0,1, 0,1, 0,0 });
+        writeMetadata();
+        writeQuantizationTables();
+        writeFrameAndScanHeaders();
+    }
+
+    private void writeMetadata() throws IOException {
         if (exif != null) {
             if (exif.length > 65533) throw new IOException("JPEG EXIF too long");
             w16(0xFFE1); w16(exif.length + 2); os.write(exif);
@@ -108,8 +114,14 @@ public class JpegWriter {
             if (data.length > 65533) throw new IOException("JPEG comment too long");
             w16(0xFFFE); w16(data.length + 2); os.write(data);
         }
+    }
+
+    private void writeQuantizationTables() throws IOException {
         w16(0xFFDB); w16(67); os.write(0); for (int i = 0; i < 64; i++) os.write(qYz[i]);
         w16(0xFFDB); w16(67); os.write(1); for (int i = 0; i < 64; i++) os.write(qCz[i]);
+    }
+
+    private void writeFrameAndScanHeaders() throws IOException {
         w16(0xFFC0); w16(17); os.write(8); w16(h); w16(w); os.write(3);
         os.write(1); os.write(0x22); os.write(0); os.write(2); os.write(0x11); os.write(1); os.write(3); os.write(0x11); os.write(1);
         dht(0x00, DC_L_BITS, DC_VALS); dht(0x10, AC_L_BITS, AC_L_VALS);

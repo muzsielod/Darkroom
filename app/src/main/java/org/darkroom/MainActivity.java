@@ -684,24 +684,11 @@ public class MainActivity extends Activity {
 
         if (step != 0) {
             if (screen == BROWSE && horizontal) {
-                ListView list = (ListView) findViewById(R.id.list);
-                if (step > 0 && list.hasFocus()) {
-                    if (list.getSelectedItemPosition() >= 0) browsePosition = list.getSelectedItemPosition();
-                    findViewById(R.id.next).requestFocus();
-                } else if (step < 0 && !list.hasFocus()) {
-                    list.requestFocus();
-                    if (list.getCount() > 0) list.setSelection(Math.min(browsePosition, list.getCount() - 1));
-                }
+                moveBrowseFocus(step);
                 return true;
             }
             if (screen == SETTINGS && horizontal && !editing) {
-                View focus = getCurrentFocus();
-                if (step > 0 && !isSettingAction(focus)) {
-                    if (focus != null) lastSettingControl = focus.getId();
-                    findViewById(R.id.start).requestFocus();
-                } else if (step < 0 && isSettingAction(focus)) {
-                    findViewById(lastSettingControl).requestFocus();
-                }
+                moveSettingsColumn(step);
                 return true;
             }
             if (screen == SETTINGS && vertical) {
@@ -712,6 +699,31 @@ public class MainActivity extends Activity {
             return true;
         }
         if (!isSelectKey(key)) return false;
+        return activateFocusedControl();
+    }
+
+    private void moveBrowseFocus(int direction) {
+        ListView list = (ListView) findViewById(R.id.list);
+        if (direction > 0 && list.hasFocus()) {
+            if (list.getSelectedItemPosition() >= 0) browsePosition = list.getSelectedItemPosition();
+            findViewById(R.id.next).requestFocus();
+        } else if (direction < 0 && !list.hasFocus()) {
+            list.requestFocus();
+            if (list.getCount() > 0) list.setSelection(Math.min(browsePosition, list.getCount() - 1));
+        }
+    }
+
+    private void moveSettingsColumn(int direction) {
+        View focus = getCurrentFocus();
+        if (direction > 0 && !isSettingAction(focus)) {
+            if (focus != null) lastSettingControl = focus.getId();
+            findViewById(R.id.start).requestFocus();
+        } else if (direction < 0 && isSettingAction(focus)) {
+            findViewById(lastSettingControl).requestFocus();
+        }
+    }
+
+    private boolean activateFocusedControl() {
         if (screen == BROWSE) { activateBrowseFocus(); return true; }
         View focused = getCurrentFocus();
         if (screen == SETTINGS && focused instanceof SeekBar) {

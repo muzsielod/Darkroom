@@ -53,4 +53,40 @@ public class JpegMetadataTest {
         assertTrue(Math.abs(((color >> 8) & 255) - 0x80) < 8);
         assertTrue(Math.abs((color & 255) - 0x40) < 8);
     }
+
+    @Test public void preservesMetadataAndHeaderOrderAcrossRowChunks() throws Exception {
+        int width = 19, height = 21;
+        int[] pixels = new int[width * height];
+        for (int i = 0; i < pixels.length; i++) {
+            pixels[i] = 0xff000000 | ((i * 13 & 255) << 16)
+                | ((i * 7 & 255) << 8) | (i * 3 & 255);
+        }
+        byte[] exif = { 'E', 'x', 'i', 'f', 0, 0, 1, 2, 3 };
+        ByteArrayOutputStream whole = new ByteArrayOutputStream();
+        JpegWriter first = new JpegWriter(whole, width, height, 92, "film=Test", exif);
+        first.writeRows(pixels, 0, width, height);
+        first.finish();
+        ByteArrayOutputStream chunked = new ByteArrayOutputStream();
+        JpegWriter second = new JpegWriter(chunked, width, height, 92, "film=Test", exif);
+        second.writeRows(pixels, 0, width, 7);
+        second.writeRows(pixels, 7 * width, width, height - 7);
+        second.finish();
+        byte[] jpeg = whole.toByteArray();
+        assertArrayEquals(jpeg, chunked.toByteArray());
+        int[] markers = { 0xe0, 0xe1, 0xfe, 0xdb, 0xdb, 0xc0, 0xc4, 0xc4, 0xc4, 0xc4, 0xda };
+        int offset = 2;
+        for (int marker : markers) {
+            assertEquals(0xff, jpeg[offset] & 255);
+            assertEquals(marker, jpeg[offset + 1] & 255);
+            int length = ((jpeg[offset + 2] & 255) << 8) | (jpeg[offset + 3] & 255);
+            if (marker == 0xe1) {
+                assertEquals(exif.length + 2, length);
+                for (int i = 0; i < exif.length; i++) assertEquals(exif[i], jpeg[offset + 4 + i]);
+            }
+            if (marker == 0xfe) {
+                assertEquals("film=Test", new String(jpeg, offset + 4, length - 2, "UTF-8"));
+            }
+            offset += 2 + length;
+        }
+    }
 }
