@@ -81,45 +81,58 @@ public class ViewerActivity extends Activity {
         status.setText("Looking for developed photos...");
         worker.execute(new Runnable() {
             public void run() {
-                final List<File> found = new ArrayList<File>();
                 File root = new File(Environment.getExternalStorageDirectory(), "DCIM");
-                File[] entries = root.listFiles();
-                boolean failed = entries == null;
-                if (entries != null) {
-                    collect(entries, found);
-                    for (File entry : entries) {
-                        if (!entry.isDirectory()) continue;
-                        File[] children = entry.listFiles();
-                        if (children == null) {
-                            failed = true;
-                            Log.w("Darkroom", "Viewer cannot read folder: " + entry);
-                        } else collect(children, found);
-                    }
-                } else Log.w("Darkroom", "Viewer cannot read DCIM: " + root);
-                Collections.sort(found, new Comparator<File>() {
-                    public int compare(File a, File b) {
-                        long x = a.lastModified(), y = b.lastModified();
-                        if (x != y) return x > y ? -1 : 1;
-                        return a.getAbsolutePath().compareToIgnoreCase(b.getAbsolutePath());
-                    }
-                });
-                final boolean scanFailed = failed;
+                final PhotoScan scan = scanDevelopedPhotos(root);
                 if (closed) return;
                 ui.post(new Runnable() {
                     public void run() {
                         if (closed) return;
                         photos.clear();
-                        photos.addAll(found);
-                        scanWarning = scanFailed ? " Some folders could not be read." : "";
+                        photos.addAll(scan.photos);
+                        scanWarning = scan.failed ? " Some folders could not be read." : "";
                         if (photos.isEmpty()) {
                             title.setText("Developed photos");
-                            status.setText(scanFailed ? "Could not read all photo folders." :
+                            status.setText(scan.failed ? "Could not read all photo folders." :
                                 "No developed photos found in DCIM.");
                         } else showPhoto();
                     }
                 });
             }
         });
+    }
+
+    static final class PhotoScan {
+        final List<File> photos = new ArrayList<File>();
+        boolean failed;
+    }
+
+    static PhotoScan scanDevelopedPhotos(File root) {
+        PhotoScan scan = new PhotoScan();
+        File[] entries = root.listFiles();
+        if (entries == null) {
+            scan.failed = true;
+            Log.w("Darkroom", "Viewer cannot read DCIM: " + root);
+        } else {
+            collect(entries, scan.photos);
+            for (File entry : entries) {
+                if (!entry.isDirectory()) continue;
+                File[] children = entry.listFiles();
+                if (children == null) {
+                    scan.failed = true;
+                    Log.w("Darkroom", "Viewer cannot read folder: " + entry);
+                } else {
+                    collect(children, scan.photos);
+                }
+            }
+        }
+        Collections.sort(scan.photos, new Comparator<File>() {
+            public int compare(File a, File b) {
+                long first = a.lastModified(), second = b.lastModified();
+                if (first != second) return first > second ? -1 : 1;
+                return a.getAbsolutePath().compareToIgnoreCase(b.getAbsolutePath());
+            }
+        });
+        return scan;
     }
 
     private static void collect(File[] entries, List<File> result) {

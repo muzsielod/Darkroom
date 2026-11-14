@@ -63,6 +63,30 @@ public class DevelopQueue extends Thread {
         }
     }
 
+    private void startDiagnosticLog(int photoCount) {
+        if (!Prefs.diagnosticLogging(context)) return;
+        try {
+            diagnosticLog = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
+        } catch (IOException e) {
+            throw new LogFailure(e);
+        } catch (SecurityException e) {
+            throw new LogFailure(e);
+        }
+        trace("MANUAL START photos=" + photoCount + " film=" + stock.id
+            + " resolution=" + (Prefs.fullRes(context) ? "full" : "half")
+            + " imprint=" + Prefs.dateImprint(context) + " wake=partial-enabled");
+        trace("SETTINGS contrast=" + settings.contrast + " saturation=" + settings.saturation
+            + " detail=" + settings.detail + " grain=" + settings.grain + " halation=" + settings.halation
+            + " highlightTone=" + settings.highlightTone + " shadowTone=" + settings.shadowTone
+            + " highlightRolloff=" + settings.highlightRolloff);
+    }
+
+    private void waitBetweenPhotos() throws InterruptedException {
+        for (int elapsed = 0; elapsed < 15000 && !cancelled; elapsed += 100) {
+            Thread.sleep(100);
+        }
+    }
+
     public DevelopQueue(Context context, List<File> files, File scratchDir, FilmStock stock,
             DevelopSettings settings, Listener l) {
         this.context = context.getApplicationContext();
@@ -100,22 +124,7 @@ public class DevelopQueue extends Thread {
         String lastError = "";
         ManualCaptureMonitor monitor = null;
         try {
-            if (Prefs.diagnosticLogging(context)) {
-                try {
-                    diagnosticLog = new DiagnosticLog(new File(Environment.getExternalStorageDirectory(), "Darkroom/LOGS"));
-                } catch (IOException e) {
-                    throw new LogFailure(e);
-                } catch (SecurityException e) {
-                    throw new LogFailure(e);
-                }
-                trace("MANUAL START photos=" + n + " film=" + stock.id
-                    + " resolution=" + (Prefs.fullRes(context) ? "full" : "half")
-                    + " imprint=" + Prefs.dateImprint(context) + " wake=partial-enabled");
-                trace("SETTINGS contrast=" + settings.contrast + " saturation=" + settings.saturation
-                    + " detail=" + settings.detail + " grain=" + settings.grain + " halation=" + settings.halation
-                    + " highlightTone=" + settings.highlightTone + " shadowTone=" + settings.shadowTone
-                    + " highlightRolloff=" + settings.highlightRolloff);
-            }
+            startDiagnosticLog(n);
             PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
             wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Darkroom:manual-processing");
             wakeLock.acquire();
@@ -124,9 +133,7 @@ public class DevelopQueue extends Thread {
             final ManualCaptureMonitor capture = monitor;
             for (int i = 0; i < n && !cancelled; i++) {
                 if (i > 0) {
-                    for (int elapsed = 0; elapsed < 15000 && !cancelled; elapsed += 100) {
-                        Thread.sleep(100);
-                    }
+                    waitBetweenPhotos();
                     if (cancelled) break;
                 }
                 final int idx = i;
