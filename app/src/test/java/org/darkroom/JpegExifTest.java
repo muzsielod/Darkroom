@@ -7,10 +7,36 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.security.MessageDigest;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class JpegExifTest {
+    @Test public void metadataMatchesOriginalEncoding() throws Exception {
+        String[] expected = {
+            "e2a61f613b62f9ddaa587987fb0d747c3640f201dedc297238c6732c9c4c8ee7",
+            "230811f82fa4b6d2543df68992ca0d5cca49b52f530f6f636c6865458cd607b8",
+            "0a62433638f6633f163268ab66d3f5586e6244e31d09875932c9fffd15db5787"
+        };
+        for (int i = 0; i < expected.length; i++) {
+            byte[] sourceExif = i == 0 ? null
+                : sourceExif(i == 1 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
+            File source = jpeg(sourceExif);
+            try {
+                byte[] result = JpegExif.create(source,
+                    "Darkroom film=gold200; name=Cin\u00e9; grain=42", 2000, 1333);
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(result);
+                StringBuilder hash = new StringBuilder();
+                for (byte value : digest) {
+                    int unsigned = value & 255;
+                    if (unsigned < 16) hash.append('0');
+                    hash.append(Integer.toHexString(unsigned));
+                }
+                assertEquals("metadata fixture " + i, expected[i], hash.toString());
+            } finally { source.delete(); }
+        }
+    }
+
     @Test public void createsVisibleCommentsWithoutSourceExif() throws Exception {
         File source = jpeg(null);
         try {

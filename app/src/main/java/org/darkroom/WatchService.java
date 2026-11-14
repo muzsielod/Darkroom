@@ -220,84 +220,97 @@ public class WatchService extends Service {
         return n.endsWith(".jpg") || n.endsWith(".jpeg");
     }
 
+    private static final class ScanState {
+        final Set<String> unreadable = new HashSet<String>();
+        final Set<String> observed = new HashSet<String>();
+        boolean writing;
+        boolean failed;
+    }
+
     private void scan(boolean baseline) {
-        List<File> ds = dirs();
-        Set<String> unreadable = new HashSet<String>();
-        Set<String> observed = new HashSet<String>();
-        boolean writing = false;
-        boolean failed = false;
-        for (File d : ds) {
-            File[] files = d.listFiles();
+        List<File> directories = dirs();
+        ScanState state = new ScanState();
+        for (File directory : directories) {
+            File[] files = directory.listFiles();
             if (files == null) {
-                String path = d.getAbsolutePath();
-                unreadable.add(path);
-                failed = true;
+                String path = directory.getAbsolutePath();
+                state.unreadable.add(path);
+                state.failed = true;
                 if (!unreadableFolders.contains(path)) {
                     Log.w("Darkroom", "Cannot read photo folder: " + path);
                     trace("WARNING Cannot read photo folder: " + path);
                 }
                 continue;
             }
-            for (File f : files) {
-                if (!f.isFile() || !wanted(f.getName())) continue;
-                String path = f.getAbsolutePath();
-                synchronized (wakeGuard) {
-                    if (stop) continue;
-                    if (seen.contains(path) && !pending.contains(path)) continue;
-                    if (baseline && !pending.contains(path)) { seen.add(path); continue; }
-                    if (!pending.contains(path)) {
-                        quiet.activity(SystemClock.elapsedRealtime());
-                        try {
-                            journal.add(path);
-                            pending.add(path);
-                            pendingCount = pending.size();
-                            if (!trace("DETECTED " + path + " bytes=" + f.length()
-                                    + " pending=" + pendingCount)) return;
-                        } catch (RuntimeException e) {
-                            failed = true;
-                            Log.e("Darkroom", "Cannot save pending photo " + path, e);
-                            lastError = "Cannot save pending photo " + f.getName() + ": " + e.getMessage();
-                            trace("FAIL Cannot save pending photo " + path + " " + e.toString());
-                            continue;
-                        }
-                    }
-                }
-                long len = f.length();
-                observed.add(path);
-                synchronized (wakeGuard) {
-                    if (stop) continue;
-                    if (!wakeLock.isHeld()) wakeLock.acquire();
-                    Long prev = sizes.get(path);
-                    long mtime = f.lastModified();
-                    Long oldTime = modified.get(path);
-                    boolean changed = prev == null || prev.longValue() != len
-                            || oldTime == null || oldTime.longValue() != mtime;
-                    if (changed) quiet.activity(SystemClock.elapsedRealtime());
-                    sizes.put(path, Long.valueOf(len));
-                    modified.put(path, Long.valueOf(mtime));
-                    if (len <= 0 || changed) writing = true;
-                    if (len > 0 && !changed && !queued.contains(path)) {
-                        seen.add(path);
-                        queued.add(path);
-                        if (outstanding == 0) { busyIndex = 1; busyTotal = 0; percent = 0; }
-                        outstanding++;
-                        busyTotal++;
-                        busy = true;
-                        queue.add(f);
-                    }
-                }
-            }
+            for (File file : files) if (!scanFile(file, baseline, state)) return;
         }
         synchronized (wakeGuard) {
-            sizes.keySet().retainAll(observed);
-            modified.keySet().retainAll(observed);
+            sizes.keySet().retainAll(state.observed);
+            modified.keySet().retainAll(state.observed);
             releaseIfIdle();
         }
         unreadableFolders.clear();
-        unreadableFolders.addAll(unreadable);
-        scanFailed = failed;
-        quiet.scanFinished(writing || !unreadable.isEmpty(), SystemClock.elapsedRealtime());
-        if (unreadable.contains(ds.get(0).getAbsolutePath())) {
+        unreadableFolders.addAll(state.unreadable);
+        scanFailed = state.failed;
+        quiet.scanFinished(state.writing || !state.unreadable.isEmpty(), SystemClock.elapsedRealtime());
+        updateStorageWarning(state.unreadable.contains(directories.get(0).getAbsolutePath()));
+    }
+
+    private boolean scanFile(File file, boolean baseline, ScanState state) {
+        if (!file.isFile() || !wanted(file.getName())) return true;
+        String path = file.getAbsolutePath();
+        synchronized (wakeGuard) {
+            if (stop || (seen.contains(path) && !pending.contains(path))) return true;
+            if (baseline && !pending.contains(path)) {
+                seen.add(path);
+                return true;
+            }
+            if (!pending.contains(path)) {
+                quiet.activity(SystemClock.elapsedRealtime());
+                try {
+                    journal.add(path);
+                    pending.add(path);
+                    pendingCount = pending.size();
+                    if (!trace("DETECTED " + path + " bytes=" + file.length()
+                            + " pending=" + pendingCount)) return false;
+                } catch (RuntimeException e) {
+                    state.failed = true;
+                    Log.e("Darkroom", "Cannot save pending photo " + path, e);
+                    lastError = "Cannot save pending photo " + file.getName() + ": " + e.getMessage();
+                    trace("FAIL Cannot save pending photo " + path + " " + e.toString());
+                    return true;
+                }
+            }
+        }
+        long length = file.length();
+        state.observed.add(path);
+        synchronized (wakeGuard) {
+            if (stop) return true;
+            if (!wakeLock.isHeld()) wakeLock.acquire();
+            Long previousSize = sizes.get(path);
+            long modificationTime = file.lastModified();
+            Long previousTime = modified.get(path);
+            boolean changed = previousSize == null || previousSize.longValue() != length
+                    || previousTime == null || previousTime.longValue() != modificationTime;
+            if (changed) quiet.activity(SystemClock.elapsedRealtime());
+            sizes.put(path, Long.valueOf(length));
+            modified.put(path, Long.valueOf(modificationTime));
+            if (length <= 0 || changed) state.writing = true;
+            if (length > 0 && !changed && !queued.contains(path)) {
+                seen.add(path);
+                queued.add(path);
+                if (outstanding == 0) { busyIndex = 1; busyTotal = 0; percent = 0; }
+                outstanding++;
+                busyTotal++;
+                busy = true;
+                queue.add(file);
+            }
+        }
+        return true;
+    }
+
+    private void updateStorageWarning(boolean dcimUnreadable) {
+        if (dcimUnreadable) {
             long now = SystemClock.elapsedRealtime();
             if (dcimUnreadableSince < 0) dcimUnreadableSince = now;
             info = now - dcimUnreadableSince >= DCIM_WARNING_DELAY_MS

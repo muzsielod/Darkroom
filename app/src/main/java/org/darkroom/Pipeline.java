@@ -159,69 +159,14 @@ public class Pipeline {
                 imprint = new DateImprint(date, W, H);
             }
             FilmLook look = new FilmLook(st, s, seed, W, H);
-            int margin = look.margin();
-
-            if (look.wantsGlow()) {
-                checkCancelled(p);
-                p.onStage("Halation", 6);
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(glowFile.getAbsolutePath(), bounds);
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inSampleSize = 1;
-                while (bounds.outWidth / o.inSampleSize > 800) o.inSampleSize *= 2;
-                Bitmap g = BitmapFactory.decodeFile(glowFile.getAbsolutePath(), o);
-                if (g == null) throw new IOException("Could not decode halation preview");
-                int gw = g.getWidth(), gh = g.getHeight();
-                int[] px;
-                try {
-                    checkCancelled(p);
-                    px = new int[gw * gh];
-                    g.getPixels(px, 0, gw, 0, 0, gw, gh);
-                } finally { g.recycle(); }
-                checkCancelled(p);
-                look.setGlow(px, gw, gh);
-            }
-
+            if (look.wantsGlow()) prepareHalation(glowFile, look, p);
             checkCancelled(p);
             String comment = filmComment(st, s, W, H);
             byte[] exif = JpegExif.create(glowFile, comment, W, H);
             target = openOutput(context, tmp);
             fo = new BufferedOutputStream(target.stream, 1 << 16);
             JpegWriter jw = new JpegWriter(fo, W, H, 92, comment, exif);
-            int stripRows = Math.max(8, Math.min(32, 100000 / W)) & ~1; // must stay even
-            int[] inBuf = null, outBuf = null;
-            int r0 = 0;
-            int nextPause = 1;
-            while (r0 < H) {
-                checkCancelled(p);
-                int rows = Math.min(stripRows, H - r0);
-                int top = Math.max(0, r0 - margin), bottom = Math.min(H, r0 + rows + margin);
-                int inRows = bottom - top;
-                try {
-                    if (inBuf == null || inBuf.length < W * inRows) { inBuf = new int[W * inRows]; outBuf = new int[W * rows]; }
-                    source.readRows(top, inRows, inBuf);
-                } catch (OutOfMemoryError e) {
-                    if (stripRows <= 8) throw new MemoryException(e);
-                    stripRows = Math.max(8, stripRows / 2) & ~1;
-                    inBuf = null; outBuf = null;
-                    continue;
-                }
-                look.process(inBuf, W, inRows, r0 - top, rows, outBuf, r0);
-                if (imprint != null) imprint.draw(outBuf, W, r0, rows);
-                checkCancelled(p);
-                jw.writeRows(outBuf, 0, W, rows);
-                r0 += rows;
-                p.onStage("Film look " + W + "x" + H, 10 + (int) ((long) r0 * 85 / H));
-                if (r0 < H && nextPause < 4 && (long) r0 * 4 >= (long) H * nextPause) {
-                    nextPause++;
-                    p.onStage("Processing pause", 10 + (int) ((long) r0 * 85 / H));
-                    for (int elapsed = 0; elapsed < QUARTER_PAUSE_MS; elapsed += 100) {
-                        if (p.isCancelled()) throw new InterruptedException("Development cancelled");
-                        Thread.sleep(100);
-                    }
-                }
-            }
+            writeDevelopedRows(source, look, imprint, jw, p);
 
             p.onStage("Saving", 97);
             checkCancelled(p);
@@ -235,6 +180,73 @@ public class Pipeline {
             if (fo != null) { try { fo.close(); } catch (IOException e) { /* ignore */ } }
             if (!directOutput) tmp.delete();
             if (target != null) target.cleanup();
+        }
+    }
+
+    private static void prepareHalation(File source, FilmLook look, Progress progress)
+            throws IOException, InterruptedException {
+        checkCancelled(progress);
+        progress.onStage("Halation", 6);
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(source.getAbsolutePath(), bounds);
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = 1;
+        while (bounds.outWidth / options.inSampleSize > 800) options.inSampleSize *= 2;
+        Bitmap preview = BitmapFactory.decodeFile(source.getAbsolutePath(), options);
+        if (preview == null) throw new IOException("Could not decode halation preview");
+        int width = preview.getWidth(), height = preview.getHeight();
+        int[] pixels;
+        try {
+            checkCancelled(progress);
+            pixels = new int[width * height];
+            preview.getPixels(pixels, 0, width, 0, 0, width, height);
+        } finally {
+            preview.recycle();
+        }
+        checkCancelled(progress);
+        look.setGlow(pixels, width, height);
+    }
+
+    private static void writeDevelopedRows(PixelSource source, FilmLook look, DateImprint imprint,
+            JpegWriter writer, Progress progress) throws IOException, InterruptedException {
+        int width = source.width(), height = source.height(), margin = look.margin();
+        int stripRows = Math.max(8, Math.min(32, 100000 / width)) & ~1; // must stay even
+        int[] input = null, output = null;
+        int row = 0;
+        int nextPause = 1;
+        while (row < height) {
+            checkCancelled(progress);
+            int rows = Math.min(stripRows, height - row);
+            int top = Math.max(0, row - margin), bottom = Math.min(height, row + rows + margin);
+            int inputRows = bottom - top;
+            try {
+                if (input == null || input.length < width * inputRows) {
+                    input = new int[width * inputRows];
+                    output = new int[width * rows];
+                }
+                source.readRows(top, inputRows, input);
+            } catch (OutOfMemoryError e) {
+                if (stripRows <= 8) throw new MemoryException(e);
+                stripRows = Math.max(8, stripRows / 2) & ~1;
+                input = null;
+                output = null;
+                continue;
+            }
+            look.process(input, width, inputRows, row - top, rows, output, row);
+            if (imprint != null) imprint.draw(output, width, row, rows);
+            checkCancelled(progress);
+            writer.writeRows(output, 0, width, rows);
+            row += rows;
+            progress.onStage("Film look " + width + "x" + height, 10 + (int) ((long) row * 85 / height));
+            if (row < height && nextPause < 4 && (long) row * 4 >= (long) height * nextPause) {
+                nextPause++;
+                progress.onStage("Processing pause", 10 + (int) ((long) row * 85 / height));
+                for (int elapsed = 0; elapsed < QUARTER_PAUSE_MS; elapsed += 100) {
+                    if (progress.isCancelled()) throw new InterruptedException("Development cancelled");
+                    Thread.sleep(100);
+                }
+            }
         }
     }
 

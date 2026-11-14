@@ -15,6 +15,12 @@ import java.util.TreeMap;
 
 /** Rebuilds a small EXIF block without copying camera-specific offsets or thumbnails. */
 final class JpegExif {
+    private static final int EXIF_POINTER = 0x8769;
+    private static final int GPS_POINTER = 0x8825;
+    private static final int TIFF_HEADER_SIZE = 8;
+    private static final int JPEG_SEGMENT_MAX = 65533;
+    private static final byte[] EXIF_SIGNATURE = { 'E', 'x', 'i', 'f', 0, 0 };
+    private static final byte[] ASCII_COMMENT_PREFIX = { 'A', 'S', 'C', 'I', 'I', 0, 0, 0 };
     private static final int[] SIZES = { 0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8 };
     private static final int[] IMAGE_TAGS = {
         0x010f, 0x0110, 0x0112, 0x011a, 0x011b, 0x0128, 0x0132, 0x013b, 0x8298
@@ -34,67 +40,84 @@ final class JpegExif {
         final long count;
         final byte[] value;
         Entry(int type, long count, byte[] value) {
-            this.type = type; this.count = count; this.value = value;
+            this.type = type;
+            this.count = count;
+            this.value = value;
         }
     }
 
     static byte[] create(File source, String comment, int width, int height) throws IOException {
-        byte[] sourceExif = readExif(source);
-        ByteOrder order = ByteOrder.LITTLE_ENDIAN;
         TreeMap<Integer, Entry> image = new TreeMap<Integer, Entry>();
         TreeMap<Integer, Entry> photo = new TreeMap<Integer, Entry>();
         TreeMap<Integer, Entry> gps = new TreeMap<Integer, Entry>();
-        if (sourceExif != null) {
-            ByteBuffer in = ByteBuffer.wrap(sourceExif);
-            if (sourceExif.length < 8) throw new IOException("Invalid source EXIF header");
-            if (sourceExif[0] == 'I' && sourceExif[1] == 'I') order = ByteOrder.LITTLE_ENDIAN;
-            else if (sourceExif[0] == 'M' && sourceExif[1] == 'M') order = ByteOrder.BIG_ENDIAN;
-            else throw new IOException("Invalid source EXIF byte order");
-            in.order(order);
-            if (u16(in, 2) != 42) throw new IOException("Invalid source EXIF format");
-            int ifd = offset(in, u32(in, 4), 2);
-            long photoOffset = pointer(in, ifd, 0x8769);
-            long gpsOffset = pointer(in, ifd, 0x8825);
-            copyIfd(in, ifd, image, IMAGE_TAGS, false);
-            if (photoOffset != 0) copyIfd(in, offset(in, photoOffset, 2), photo, PHOTO_TAGS, false);
-            if (gpsOffset != 0) copyIfd(in, offset(in, gpsOffset, 2), gps, null, true);
-        }
+        ByteOrder order = copySourceMetadata(readExif(source), image, photo, gps);
+        addDevelopedMetadata(image, photo, comment, width, height, order);
+        return encodeExif(image, photo, gps, order);
+    }
 
-        String ascii = comment.replaceAll("[^\\x20-\\x7e]", "?");
-        image.put(0x010e, ascii(ascii));
+    private static ByteOrder copySourceMetadata(byte[] sourceExif,
+            TreeMap<Integer, Entry> image, TreeMap<Integer, Entry> photo,
+            TreeMap<Integer, Entry> gps) throws IOException {
+        if (sourceExif == null) return ByteOrder.LITTLE_ENDIAN;
+        if (sourceExif.length < TIFF_HEADER_SIZE) throw new IOException("Invalid source EXIF header");
+        ByteOrder order;
+        if (sourceExif[0] == 'I' && sourceExif[1] == 'I') order = ByteOrder.LITTLE_ENDIAN;
+        else if (sourceExif[0] == 'M' && sourceExif[1] == 'M') order = ByteOrder.BIG_ENDIAN;
+        else throw new IOException("Invalid source EXIF byte order");
+
+        ByteBuffer input = ByteBuffer.wrap(sourceExif).order(order);
+        if (u16(input, 2) != 42) throw new IOException("Invalid source EXIF format");
+        int imageIfd = offset(input, u32(input, 4), 2);
+        long photoOffset = pointer(input, imageIfd, EXIF_POINTER);
+        long gpsOffset = pointer(input, imageIfd, GPS_POINTER);
+        copyIfd(input, imageIfd, image, IMAGE_TAGS, false);
+        if (photoOffset != 0) copyIfd(input, offset(input, photoOffset, 2), photo, PHOTO_TAGS, false);
+        if (gpsOffset != 0) copyIfd(input, offset(input, gpsOffset, 2), gps, null, true);
+        return order;
+    }
+
+    private static void addDevelopedMetadata(TreeMap<Integer, Entry> image,
+            TreeMap<Integer, Entry> photo, String comment, int width, int height,
+            ByteOrder order) throws IOException {
+        String asciiComment = comment.replaceAll("[^\\x20-\\x7e]", "?");
+        image.put(0x010e, ascii(asciiComment));
         image.put(0x0131, ascii("Darkroom"));
         byte[] windowsComment = (comment + "\0").getBytes("UTF-16LE");
         image.put(0x9c9c, new Entry(1, windowsComment.length, windowsComment));
-        byte[] text = ascii.getBytes("US-ASCII");
-        byte[] userComment = new byte[8 + text.length];
-        System.arraycopy(new byte[] { 'A', 'S', 'C', 'I', 'I', 0, 0, 0 }, 0, userComment, 0, 8);
-        System.arraycopy(text, 0, userComment, 8, text.length);
+        byte[] text = asciiComment.getBytes("US-ASCII");
+        byte[] userComment = new byte[ASCII_COMMENT_PREFIX.length + text.length];
+        System.arraycopy(ASCII_COMMENT_PREFIX, 0, userComment, 0, ASCII_COMMENT_PREFIX.length);
+        System.arraycopy(text, 0, userComment, ASCII_COMMENT_PREFIX.length, text.length);
         photo.put(0x9286, new Entry(7, userComment.length, userComment));
         photo.put(0xa002, number(width, order));
         photo.put(0xa003, number(height, order));
         image.put(0x0100, number(width, order));
         image.put(0x0101, number(height, order));
-        image.put(0x8769, number(0, order));
-        if (!gps.isEmpty()) image.put(0x8825, number(0, order));
+    }
 
-        int imageOffset = 8;
+    private static byte[] encodeExif(TreeMap<Integer, Entry> image, TreeMap<Integer, Entry> photo,
+            TreeMap<Integer, Entry> gps, ByteOrder order) throws IOException {
+        image.put(EXIF_POINTER, number(0, order));
+        if (!gps.isEmpty()) image.put(GPS_POINTER, number(0, order));
+        int imageOffset = TIFF_HEADER_SIZE;
         int photoIfdOffset = imageOffset + ifdSize(image);
         int gpsIfdOffset = photoIfdOffset + ifdSize(photo);
         int dataOffset = gpsIfdOffset + (gps.isEmpty() ? 0 : ifdSize(gps));
-        image.put(0x8769, number(photoIfdOffset, order));
-        if (!gps.isEmpty()) image.put(0x8825, number(gpsIfdOffset, order));
-        long length = dataOffset;
-        length += dataSize(image) + dataSize(photo) + dataSize(gps);
-        if (length + 6 > 65533) throw new IOException("Source EXIF is too large to preserve");
+        image.put(EXIF_POINTER, number(photoIfdOffset, order));
+        if (!gps.isEmpty()) image.put(GPS_POINTER, number(gpsIfdOffset, order));
+        long length = dataOffset + dataSize(image) + dataSize(photo) + dataSize(gps);
+        if (length + EXIF_SIGNATURE.length > JPEG_SEGMENT_MAX)
+            throw new IOException("Source EXIF is too large to preserve");
         ByteBuffer out = ByteBuffer.allocate((int) length).order(order);
         out.put((byte) (order == ByteOrder.LITTLE_ENDIAN ? 'I' : 'M'));
         out.put((byte) (order == ByteOrder.LITTLE_ENDIAN ? 'I' : 'M'));
-        out.putShort((short) 42); out.putInt(imageOffset);
+        out.putShort((short) 42);
+        out.putInt(imageOffset);
         dataOffset = writeIfd(out, imageOffset, dataOffset, image);
         dataOffset = writeIfd(out, photoIfdOffset, dataOffset, photo);
         if (!gps.isEmpty()) writeIfd(out, gpsIfdOffset, dataOffset, gps);
         ByteArrayOutputStream result = new ByteArrayOutputStream();
-        result.write(new byte[] { 'E', 'x', 'i', 'f', 0, 0 });
+        result.write(EXIF_SIGNATURE);
         result.write(out.array());
         return result.toByteArray();
     }
@@ -123,37 +146,46 @@ final class JpegExif {
         } finally { in.close(); }
     }
 
-    private static long pointer(ByteBuffer in, int ifd, int tag) throws IOException {
-        int count = u16(in, ifd);
-        offset(in, ifd + 2L, count * 12L + 4);
+    private static long pointer(ByteBuffer input, int directoryOffset, int tag) throws IOException {
+        int count = u16(input, directoryOffset);
+        offset(input, directoryOffset + 2L, count * 12L + 4);
         for (int i = 0; i < count; i++) {
-            int p = ifd + 2 + i * 12;
-            if (u16(in, p) == tag) {
-                if (u16(in, p + 2) != 4 || u32(in, p + 4) != 1)
+            int entryOffset = directoryOffset + 2 + i * 12;
+            if (u16(input, entryOffset) == tag) {
+                if (u16(input, entryOffset + 2) != 4 || u32(input, entryOffset + 4) != 1)
                     throw new IOException("Invalid source EXIF directory pointer");
-                return u32(in, p + 8);
+                return u32(input, entryOffset + 8);
             }
         }
         return 0;
     }
 
-    private static void copyIfd(ByteBuffer in, int ifd, TreeMap<Integer, Entry> dest,
-            int[] allowed, boolean gps) throws IOException {
-        int count = u16(in, ifd);
-        offset(in, ifd + 2L, count * 12L + 4);
+    private static void copyIfd(ByteBuffer input, int directoryOffset, TreeMap<Integer, Entry> destination,
+            int[] allowedTags, boolean gps) throws IOException {
+        int count = u16(input, directoryOffset);
+        offset(input, directoryOffset + 2L, count * 12L + 4);
         for (int i = 0; i < count; i++) {
-            int p = ifd + 2 + i * 12, tag = u16(in, p), type = u16(in, p + 2);
-            boolean keep = gps && tag <= 0x001f;
-            if (allowed != null) for (int candidate : allowed) if (tag == candidate) keep = true;
-            if (!keep) continue;
+            int entryOffset = directoryOffset + 2 + i * 12;
+            int tag = u16(input, entryOffset);
+            int type = u16(input, entryOffset + 2);
+            if (!shouldCopyTag(tag, allowedTags, gps)) continue;
             if (type <= 0 || type >= SIZES.length) throw new IOException("Unsupported source EXIF field type");
-            long elements = u32(in, p + 4), size = elements * SIZES[type];
-            int start = size <= 4 ? p + 8 : offset(in, u32(in, p + 8), size);
-            offset(in, start, size);
+            long elements = u32(input, entryOffset + 4);
+            long size = elements * SIZES[type];
+            int start = size <= 4 ? entryOffset + 8 : offset(input, u32(input, entryOffset + 8), size);
+            offset(input, start, size);
             byte[] value = new byte[(int) size];
-            for (int j = 0; j < value.length; j++) value[j] = in.get(start + j);
-            dest.put(tag, new Entry(type, elements, value));
+            for (int j = 0; j < value.length; j++) value[j] = input.get(start + j);
+            destination.put(tag, new Entry(type, elements, value));
         }
+    }
+
+    private static boolean shouldCopyTag(int tag, int[] allowedTags, boolean gps) {
+        if (gps && tag <= 0x001f) return true;
+        if (allowedTags != null) {
+            for (int candidate : allowedTags) if (tag == candidate) return true;
+        }
+        return false;
     }
 
     private static int offset(ByteBuffer in, long start, long size) throws IOException {
@@ -161,11 +193,13 @@ final class JpegExif {
             throw new IOException("Invalid source EXIF offset");
         return (int) start;
     }
-    private static int u16(ByteBuffer b, int p) throws IOException {
-        offset(b, p, 2); return b.getShort(p) & 0xffff;
+    private static int u16(ByteBuffer buffer, int position) throws IOException {
+        offset(buffer, position, 2);
+        return buffer.getShort(position) & 0xffff;
     }
-    private static long u32(ByteBuffer b, int p) throws IOException {
-        offset(b, p, 4); return b.getInt(p) & 0xffffffffL;
+    private static long u32(ByteBuffer buffer, int position) throws IOException {
+        offset(buffer, position, 4);
+        return buffer.getInt(position) & 0xffffffffL;
     }
     private static Entry ascii(String value) throws IOException {
         byte[] data = (value + "\0").getBytes("US-ASCII");
@@ -175,31 +209,38 @@ final class JpegExif {
         byte[] data = ByteBuffer.allocate(4).order(order).putInt(value).array();
         return new Entry(4, 1, data);
     }
-    private static int ifdSize(TreeMap<Integer, Entry> dir) { return 2 + dir.size() * 12 + 4; }
-    private static long dataSize(TreeMap<Integer, Entry> dir) {
+    private static int ifdSize(TreeMap<Integer, Entry> directory) {
+        return 2 + directory.size() * 12 + 4;
+    }
+    private static long dataSize(TreeMap<Integer, Entry> directory) {
         long length = 0;
-        for (Entry entry : dir.values()) {
+        for (Entry entry : directory.values()) {
             if (entry.value.length > 4) length += (entry.value.length + 1L) & ~1L;
         }
         return length;
     }
-    private static int writeIfd(ByteBuffer out, int start, int data, TreeMap<Integer, Entry> dir) {
-        out.position(start); out.putShort((short) dir.size());
-        for (Map.Entry<Integer, Entry> item : dir.entrySet()) {
+    private static int writeIfd(ByteBuffer output, int directoryOffset, int dataOffset,
+            TreeMap<Integer, Entry> directory) {
+        output.position(directoryOffset);
+        output.putShort((short) directory.size());
+        for (Map.Entry<Integer, Entry> item : directory.entrySet()) {
             Entry entry = item.getValue();
-            out.putShort((short) (int) item.getKey()); out.putShort((short) entry.type);
-            out.putInt((int) entry.count);
+            output.putShort((short) (int) item.getKey());
+            output.putShort((short) entry.type);
+            output.putInt((int) entry.count);
             if (entry.value.length <= 4) {
-                out.put(entry.value);
-                for (int i = entry.value.length; i < 4; i++) out.put((byte) 0);
+                output.put(entry.value);
+                for (int i = entry.value.length; i < 4; i++) output.put((byte) 0);
             } else {
-                out.putInt(data);
-                int next = out.position();
-                out.position(data); out.put(entry.value); data += (entry.value.length + 1) & ~1;
-                out.position(next);
+                output.putInt(dataOffset);
+                int nextEntry = output.position();
+                output.position(dataOffset);
+                output.put(entry.value);
+                dataOffset += (entry.value.length + 1) & ~1;
+                output.position(nextEntry);
             }
         }
-        out.putInt(0);
-        return data;
+        output.putInt(0);
+        return dataOffset;
     }
 }

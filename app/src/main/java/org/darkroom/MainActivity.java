@@ -736,17 +736,7 @@ public class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (isBusy()) {
-            int key = effectiveKey(event);
-            if (isBackKey(key) && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                if (deletePending) {
-                    ui.removeCallbacks(minimizeAfterDelete);
-                    deletePending = false;
-                    showBusyExitDialog();
-                } else {
-                    deletePending = true;
-                    ui.postDelayed(minimizeAfterDelete, 400);
-                }
-            }
+            handleBusyKey(event);
             return true;
         }
         if (isShutterKey(event)) {
@@ -758,15 +748,7 @@ public class MainActivity extends Activity {
         int key = effectiveKey(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (screen == HOME && isBackKey(key)) {
-            if (down && event.getRepeatCount() == 0) {
-                homeDeleteDown = true;
-                homeDeleteLong = false;
-                ui.postDelayed(homeDeleteLongPress, 1300);
-            } else if (event.getAction() == KeyEvent.ACTION_UP && homeDeleteDown) {
-                homeDeleteDown = false;
-                ui.removeCallbacks(homeDeleteLongPress);
-                if (!homeDeleteLong) goBack();
-            }
+            handleHomeBack(event);
             return true;
         }
         if (isBackKey(key)) {
@@ -787,6 +769,31 @@ public class MainActivity extends Activity {
         }
         if (key == KeyEvent.KEYCODE_UNKNOWN) return true;
         return super.dispatchKeyEvent(event);
+    }
+
+    private void handleBusyKey(KeyEvent event) {
+        if (!isBackKey(effectiveKey(event)) || event.getAction() != KeyEvent.ACTION_DOWN
+                || event.getRepeatCount() != 0) return;
+        if (deletePending) {
+            ui.removeCallbacks(minimizeAfterDelete);
+            deletePending = false;
+            showBusyExitDialog();
+        } else {
+            deletePending = true;
+            ui.postDelayed(minimizeAfterDelete, 400);
+        }
+    }
+
+    private void handleHomeBack(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            homeDeleteDown = true;
+            homeDeleteLong = false;
+            ui.postDelayed(homeDeleteLongPress, 1300);
+        } else if (event.getAction() == KeyEvent.ACTION_UP && homeDeleteDown) {
+            homeDeleteDown = false;
+            ui.removeCallbacks(homeDeleteLongPress);
+            if (!homeDeleteLong) goBack();
+        }
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
