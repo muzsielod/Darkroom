@@ -34,8 +34,6 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -934,25 +932,6 @@ public class MainActivity extends Activity {
     }
 
     // ---------- Manual: browse + progress ----------
-    private static boolean isPhoto(File f) {
-        String n = f.getName().toLowerCase();
-        return !Pipeline.isOutputName(n) && Pipeline.hasJpegExtension(n);
-    }
-
-    private List<File> listEntries() {
-        List<File> out = new ArrayList<File>();
-        File[] all = dir.listFiles();
-        if (all == null) all = new File[0];
-        Arrays.sort(all, new Comparator<File>() {
-            public int compare(File a, File c) {
-                if (a.isDirectory() != c.isDirectory()) return a.isDirectory() ? -1 : 1;
-                return a.getName().compareToIgnoreCase(c.getName());
-            }
-        });
-        for (File f : all) if (f.isDirectory() || isPhoto(f)) out.add(f);
-        return out;
-    }
-
     private void showBrowse(final int position) {
         screen = BROWSE;
         setContentView(R.layout.screen_browse);
@@ -960,7 +939,7 @@ public class MainActivity extends Activity {
             : "DCIM" + dir.getAbsolutePath().substring(root.getAbsolutePath().length());
         ((TextView) findViewById(R.id.path)).setText(shown + "   (" + selected.size() + " selected)"
             + (!stock.bw && !diagnosticSelection ? "\nColor film needs color source JPEGs." : ""));
-        browseEntries = listEntries();
+        browseEntries = PhotoBrowser.entries(dir);
         browseHasUp = !dir.equals(root);
         final ListView list = (ListView) findViewById(R.id.list);
         list.setAdapter(new ArrayAdapter<String>(this, R.layout.row, browseLabels()));
