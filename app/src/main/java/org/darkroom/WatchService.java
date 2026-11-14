@@ -447,7 +447,8 @@ public class WatchService extends Service {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS;) {
             final long pauseGeneration = browsePause.awaitReady();
             if (!isPending(file)) break;
-            waitForCaptureQuiet(file);
+            waitForCaptureQuiet(file, pauseGeneration);
+            if (!isPending(file) || browsePause.interrupted(pauseGeneration)) continue;
             final long generation = quiet.readyGeneration(SystemClock.elapsedRealtime());
             if (generation < 0) continue;
             if (!browsePause.startAttempt(pauseGeneration)) continue;
@@ -541,10 +542,11 @@ public class WatchService extends Service {
         if (journal != null) journal.close();
     }
 
-    private void waitForCaptureQuiet(File file) throws InterruptedException {
+    private void waitForCaptureQuiet(File file, long pauseGeneration) throws InterruptedException {
         long remaining;
         while ((remaining = quiet.remaining(SystemClock.elapsedRealtime())) > 0) {
             if (stop) throw new InterruptedException("Watching stopped");
+            if (!isPending(file) || browsePause.interrupted(pauseGeneration)) return;
             status = "Waiting for camera activity to settle before " + file.getName();
             Thread.sleep(Math.min(remaining, 1000));
         }
