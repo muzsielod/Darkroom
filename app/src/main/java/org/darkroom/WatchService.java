@@ -477,26 +477,26 @@ public class WatchService extends Service {
                 releaseIfIdle();
             }
 
-            private void waitForCaptureQuiet(File file) throws InterruptedException {
-                long remaining;
-                while ((remaining = quiet.remaining(SystemClock.elapsedRealtime())) > 0) {
-                    if (stop) throw new InterruptedException("Watching stopped");
-                    status = "Waiting for camera activity to settle before " + file.getName();
-                    Thread.sleep(Math.min(remaining, 1000));
-                }
-            }
-
-            private void markPhotoComplete(File file) {
-                journal.remove(file.getAbsolutePath());
-                synchronized (wakeGuard) {
-                    pending.remove(file.getAbsolutePath());
-                    sizes.remove(file.getAbsolutePath());
-                    modified.remove(file.getAbsolutePath());
-                    pendingCount = pending.size();
-                }
-            }
-
             if (journal != null) journal.close();
+        }
+    }
+
+    private void waitForCaptureQuiet(File file) throws InterruptedException {
+        long remaining;
+        while ((remaining = quiet.remaining(SystemClock.elapsedRealtime())) > 0) {
+            if (stop) throw new InterruptedException("Watching stopped");
+            status = "Waiting for camera activity to settle before " + file.getName();
+            Thread.sleep(Math.min(remaining, 1000));
+        }
+    }
+
+    private void markPhotoComplete(File file) {
+        journal.remove(file.getAbsolutePath());
+        synchronized (wakeGuard) {
+            pending.remove(file.getAbsolutePath());
+            sizes.remove(file.getAbsolutePath());
+            modified.remove(file.getAbsolutePath());
+            pendingCount = pending.size();
         }
     }
 
