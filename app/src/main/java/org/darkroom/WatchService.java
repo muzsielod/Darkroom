@@ -370,25 +370,7 @@ public class WatchService extends Service {
                                         + " output=" + output.getAbsolutePath() + "; " + memorySnapshot()))
                                     throw new InterruptedException("Diagnostic log failed");
                                 WorkerClient.process(this, f, output, getExternalCacheDir(),
-                                    jobStock, jobSettings,
-                                    new Pipeline.Progress() {
-                                        private int lastMilestone = -1;
-                                        public void onStage(String stage, int pct) {
-                                            status = "Developing " + f.getName() + " - " + stage;
-                                            percent = pct;
-                                            int milestone = pct / 10;
-                                            if (milestone != lastMilestone) {
-                                                lastMilestone = milestone;
-                                                updateAttempt(attemptDetails, stage, pct);
-                                                if (watchLog != null)
-                                                    trace("STAGE " + attemptDetails + " " + stage + " " + pct
-                                                        + "%; " + memorySnapshot() + "; " + batterySnapshot());
-                                            }
-                                        }
-                                        public boolean isCancelled() {
-                                            return stop || quiet.interrupted(generation);
-                                        }
-                                    });
+                                    jobStock, jobSettings, watchProgress(f, attemptDetails, generation));
                             }
                             markPhotoComplete(f);
                             done++;
@@ -449,12 +431,7 @@ public class WatchService extends Service {
                     stopSelf();
                 } finally {
                     nextPhotoAt = SystemClock.elapsedRealtime() + BETWEEN_PHOTOS_MS;
-                    synchronized (wakeGuard) {
-                        outstanding--;
-                        if (outstanding == 0) busy = false;
-                        else { busyIndex++; percent = 0; }
-                        releaseIfIdle();
-                    }
+                    finishQueuedPhoto();
                 }
                 percent = 0;
                 status = "Waiting for new photos";
@@ -462,25 +439,37 @@ public class WatchService extends Service {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
-            synchronized (wakeGuard) {
-                if (!stop) {
-                    Log.e("Darkroom", "Photo processing worker stopped unexpectedly");
-                    trace("FAIL Photo processing worker stopped unexpectedly");
-                    info = "Photo processing stopped unexpectedly.";
-                    stop = true;
-                    h.removeCallbacks(poll);
-                    stopSelf();
-                }
-                queue.clear();
-                sizes.clear();
-                modified.clear();
-                outstanding = 0;
-                busy = false;
-                releaseIfIdle();
-            }
-
-            if (journal != null) journal.close();
+            finishWorker();
         }
+    }
+
+    private void finishQueuedPhoto() {
+        synchronized (wakeGuard) {
+            outstanding--;
+            if (outstanding == 0) busy = false;
+            else { busyIndex++; percent = 0; }
+            releaseIfIdle();
+        }
+    }
+
+    private void finishWorker() {
+        synchronized (wakeGuard) {
+            if (!stop) {
+                Log.e("Darkroom", "Photo processing worker stopped unexpectedly");
+                trace("FAIL Photo processing worker stopped unexpectedly");
+                info = "Photo processing stopped unexpectedly.";
+                stop = true;
+                h.removeCallbacks(poll);
+                stopSelf();
+            }
+            queue.clear();
+            sizes.clear();
+            modified.clear();
+            outstanding = 0;
+            busy = false;
+            releaseIfIdle();
+        }
+        if (journal != null) journal.close();
     }
 
     private void waitForCaptureQuiet(File file) throws InterruptedException {
@@ -490,6 +479,29 @@ public class WatchService extends Service {
             status = "Waiting for camera activity to settle before " + file.getName();
             Thread.sleep(Math.min(remaining, 1000));
         }
+    }
+
+    private Pipeline.Progress watchProgress(final File file, final String details, final long generation) {
+        return new Pipeline.Progress() {
+            private int lastMilestone = -1;
+
+            public void onStage(String stage, int pct) {
+                status = "Developing " + file.getName() + " - " + stage;
+                percent = pct;
+                int milestone = pct / 10;
+                if (milestone != lastMilestone) {
+                    lastMilestone = milestone;
+                    updateAttempt(details, stage, pct);
+                    if (watchLog != null)
+                        trace("STAGE " + details + " " + stage + " " + pct
+                            + "%; " + memorySnapshot() + "; " + batterySnapshot());
+                }
+            }
+
+            public boolean isCancelled() {
+                return stop || quiet.interrupted(generation);
+            }
+        };
     }
 
     private void markPhotoComplete(File file) {

@@ -411,14 +411,7 @@ public class MainActivity extends Activity {
 
     /** Sony cameras report Delete and the dials as keyCode 0, distinguished only by scan code. */
     private static int effectiveKey(KeyEvent e) {
-        int k = e.getKeyCode();
-        if (k != 0) return k;
-        switch (e.getScanCode()) {
-            case 595: return KeyEvent.KEYCODE_DEL;
-            case 635: return KeyEvent.KEYCODE_DPAD_RIGHT;
-            case 634: return KeyEvent.KEYCODE_DPAD_LEFT;
-        }
-        return 0;
+        return CameraKeys.effective(e.getKeyCode(), e.getScanCode());
     }
 
     private void showHome() {
@@ -428,23 +421,7 @@ public class MainActivity extends Activity {
         v.setStocks(stocks, indexOfStock());
         v.setListener(new CameraBackView.Listener() {
             public boolean onIndexChanged(int i) {
-                FilmStock next = stocks.get(i);
-                try {
-                    if (WatchService.running) {
-                        if (!WatchService.changeFilm(next)) {
-                            Toast.makeText(MainActivity.this, "Finish pending photos and check camera storage before changing film", Toast.LENGTH_LONG).show();
-                            return false;
-                        }
-                    } else {
-                        Prefs.setStock(MainActivity.this, next.id);
-                    }
-                    stock = next;
-                    settings = Prefs.settings(MainActivity.this, stock);
-                    return true;
-                } catch (IllegalStateException e) {
-                    Toast.makeText(MainActivity.this, e.getMessage(), Toast.LENGTH_LONG).show();
-                    return false;
-                }
+                return selectFilm(stocks.get(i));
             }
             public void onSelect(int i) { startWatching(); }
             public void onOptions(int i) { showSettings(); slideIn(1f); }
@@ -458,6 +435,25 @@ public class MainActivity extends Activity {
         });
         setContentView(v);
         v.requestFocus();
+    }
+
+    private boolean selectFilm(FilmStock next) {
+        try {
+            if (WatchService.running) {
+                if (!WatchService.changeFilm(next)) {
+                    Toast.makeText(this, "Finish pending photos and check camera storage before changing film", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            } else {
+                Prefs.setStock(this, next.id);
+            }
+            stock = next;
+            settings = Prefs.settings(this, stock);
+            return true;
+        } catch (IllegalStateException e) {
+            Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
+        }
     }
 
     /** Slides the new screen in from the top (-1) or bottom (1). */
@@ -632,12 +628,11 @@ public class MainActivity extends Activity {
 
     // ---------- Navigation (wheel, D-pad, trackball) ----------
     private static boolean isBackKey(int k) {
-        return k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_DEL
-            || k == KeyEvent.KEYCODE_FORWARD_DEL || k == KeyEvent.KEYCODE_ESCAPE;
+        return CameraKeys.isBack(k);
     }
 
     private static boolean isSelectKey(int k) {
-        return k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER;
+        return CameraKeys.isSelect(k);
     }
 
     /** Wheel rotation / left-right-style step: -1 previous, +1 next. */
@@ -732,8 +727,7 @@ public class MainActivity extends Activity {
     }
 
     private static boolean isShutterKey(KeyEvent event) {
-        return event.getKeyCode() == KeyEvent.KEYCODE_UNKNOWN
-            && (event.getScanCode() == 516 || event.getScanCode() == 517);
+        return CameraKeys.isShutter(event.getKeyCode(), event.getScanCode());
     }
 
     private void minimizeForShutter() {
