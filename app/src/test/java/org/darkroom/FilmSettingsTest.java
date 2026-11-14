@@ -10,6 +10,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FilmSettingsTest {
+    @Test public void sliderIndicesUpdateCorrespondingSettings() {
+        DevelopSettings settings = new DevelopSettings();
+        for (int i = 0; i < 8; i++) settings.setSliderValue(i, 10 + i);
+        assertEquals(10, settings.highlightTone);
+        assertEquals(11, settings.shadowTone);
+        assertEquals(12, settings.grain);
+        assertEquals(13, settings.detail);
+        assertEquals(14, settings.halation);
+        assertEquals(15, settings.contrast);
+        assertEquals(16, settings.saturation);
+        assertEquals(17, settings.highlightRolloff);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsUnknownSliderIndex() {
+        new DevelopSettings().setSliderValue(8, 50);
+    }
+
     @Test public void dateImprintDefaultsOffAndRespectsSavedChoice() {
         final Map<String, Boolean> values = new HashMap<String, Boolean>();
         SharedPreferences prefs = (SharedPreferences) Proxy.newProxyInstance(

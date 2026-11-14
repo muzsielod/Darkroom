@@ -591,14 +591,7 @@ public class MainActivity extends Activity {
         });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int v, boolean user) {
-                if (which == 0) settings.highlightTone = v;
-                else if (which == 1) settings.shadowTone = v;
-                else if (which == 2) settings.grain = v;
-                else if (which == 3) settings.detail = v;
-                else if (which == 4) settings.halation = v;
-                else if (which == 5) settings.contrast = v;
-                else if (which == 6) settings.saturation = v;
-                else settings.highlightRolloff = v;
+                settings.setSliderValue(which, v);
                 refreshSliderLabel(which);
             }
             public void onStartTrackingTouch(SeekBar s) {}

@@ -14,6 +14,20 @@ public class DevelopSettings {
     public int saturation = 50;
     public int highlightRolloff = 0;
 
+    void setSliderValue(int index, int value) {
+        switch (index) {
+            case 0: highlightTone = value; break;
+            case 1: shadowTone = value; break;
+            case 2: grain = value; break;
+            case 3: detail = value; break;
+            case 4: halation = value; break;
+            case 5: contrast = value; break;
+            case 6: saturation = value; break;
+            case 7: highlightRolloff = value; break;
+            default: throw new IllegalArgumentException("Invalid settings slider: " + index);
+        }
+    }
+
     public static DevelopSettings forStock(FilmStock stock) {
         DevelopSettings s = new DevelopSettings();
         s.grain = clamp((int) Math.round(stock.grain * 50));

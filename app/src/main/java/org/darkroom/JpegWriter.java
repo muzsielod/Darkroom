@@ -67,6 +67,13 @@ public class JpegWriter {
         this.comment = comment;
         this.exif = exif;
         for (int i = 0; i < 16; i++) { yP[i] = new float[pw]; cbP[i] = new float[pw]; crP[i] = new float[pw]; }
+        prepareQuantization(quality);
+        build(DC_L_BITS, DC_VALS, dcLCode, dcLLen); build(DC_C_BITS, DC_VALS, dcCCode, dcCLen);
+        build(AC_L_BITS, AC_L_VALS, acLCode, acLLen); build(AC_C_BITS, AC_C_VALS, acCCode, acCLen);
+        header();
+    }
+
+    private void prepareQuantization(int quality) {
         int sf = quality < 50 ? 5000 / Math.max(1, quality) : 200 - quality * 2;
         for (int i = 0; i < 64; i++) {
             int y = Math.max(1, Math.min(255, (QY[i] * sf + 50) / 100));
@@ -75,9 +82,6 @@ public class JpegWriter {
             double s = AASF[i >> 3] * AASF[i & 7] * 8.0;
             fqY[i] = (float) (1.0 / (y * s)); fqC[i] = (float) (1.0 / (c * s));
         }
-        build(DC_L_BITS, DC_VALS, dcLCode, dcLLen); build(DC_C_BITS, DC_VALS, dcCCode, dcCLen);
-        build(AC_L_BITS, AC_L_VALS, acLCode, acLLen); build(AC_C_BITS, AC_C_VALS, acCCode, acCLen);
-        header();
     }
 
     private static void build(int[] bits, int[] vals, int[] code, int[] len) {
