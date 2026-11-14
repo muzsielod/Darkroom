@@ -43,6 +43,7 @@ public class JpegWriter {
 
     private final OutputStream os;
     private final String comment;
+    private final byte[] exif;
     private final int w, h, pw;
     private final int[] qYz = new int[64], qCz = new int[64];
     private final float[] fqY = new float[64], fqC = new float[64];
@@ -58,8 +59,13 @@ public class JpegWriter {
     }
 
     public JpegWriter(OutputStream os, int w, int h, int quality, String comment) throws IOException {
+        this(os, w, h, quality, comment, null);
+    }
+
+    public JpegWriter(OutputStream os, int w, int h, int quality, String comment, byte[] exif) throws IOException {
         this.os = os; this.w = w; this.h = h; this.pw = (w + 15) & ~15;
         this.comment = comment;
+        this.exif = exif;
         for (int i = 0; i < 16; i++) { yP[i] = new float[pw]; cbP[i] = new float[pw]; crP[i] = new float[pw]; }
         int sf = quality < 50 ? 5000 / Math.max(1, quality) : 200 - quality * 2;
         for (int i = 0; i < 64; i++) {
@@ -93,6 +99,10 @@ public class JpegWriter {
     private void header() throws IOException {
         w16(0xFFD8);
         w16(0xFFE0); w16(16); os.write(new byte[] { 'J','F','I','F',0, 1,1, 0, 0,1, 0,1, 0,0 });
+        if (exif != null) {
+            if (exif.length > 65533) throw new IOException("JPEG EXIF too long");
+            w16(0xFFE1); w16(exif.length + 2); os.write(exif);
+        }
         if (comment != null) {
             byte[] data = comment.getBytes("UTF-8");
             if (data.length > 65533) throw new IOException("JPEG comment too long");

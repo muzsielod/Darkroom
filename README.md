@@ -17,9 +17,14 @@ problems on the [GitHub issue tracker](https://github.com/muzsielod/Darkroom/iss
   Processing and controls on other Sony Android camera models have not been tested.
 - The default output is half resolution; Options can enable full resolution, which
   requires more time and memory. Processing is strip-based and produces JPEG.
-- Output contains a JPEG comment with the film ID, profile revision, slider values
-  and dimensions. Original EXIF metadata is not copied, and portrait orientation
-  is not applied. The film looks are starting points, not calibrated film matches.
+- Output records the film name, ID, profile revision, slider values and dimensions in
+  the JPEG comment and EXIF description, user comment and Windows Comments field.
+  Photo viewers and sharing services vary in which fields they display or preserve.
+  Common capture EXIF fields, including orientation and GPS location if present, are
+  copied from the original; camera-specific maker notes and embedded thumbnails are
+  not. Pixel dimensions reflect the developed image. Darkroom does not rotate pixels;
+  EXIF-aware viewers can use the copied orientation. The film looks are starting
+  points, not calibrated film matches.
 - Output names use `DRK` plus the last five characters of the source name and `.JPG`.
   If that name already exists, another available 8.3 name is chosen; existing files
   are preserved.

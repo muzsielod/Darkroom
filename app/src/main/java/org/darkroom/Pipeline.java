@@ -184,9 +184,11 @@ public class Pipeline {
             }
 
             checkCancelled(p);
+            String comment = filmComment(st, s, W, H);
+            byte[] exif = JpegExif.create(glowFile, comment, W, H);
             target = openOutput(context, tmp);
             fo = new BufferedOutputStream(target.stream, 1 << 16);
-            JpegWriter jw = new JpegWriter(fo, W, H, 92, filmComment(st, s, W, H));
+            JpegWriter jw = new JpegWriter(fo, W, H, 92, comment, exif);
             int stripRows = Math.max(8, Math.min(32, 100000 / W)) & ~1; // must stay even
             int[] inBuf = null, outBuf = null;
             int r0 = 0;
@@ -261,6 +263,7 @@ public class Pipeline {
 
     static String filmComment(FilmStock stock, DevelopSettings s, int width, int height) {
         return "Darkroom film=" + stock.id.replaceAll("[^A-Za-z0-9_.-]", "_")
+                + "; name=" + stock.name.replaceAll("[\\p{Cntrl};]", " ")
                 + "; revision=" + stock.profileRevision
                 + "; highlightTone=" + s.highlightTone + "; shadowTone=" + s.shadowTone
                 + "; grain=" + s.grain + "; detail=" + s.detail + "; halation=" + s.halation

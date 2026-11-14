@@ -19,6 +19,7 @@ public class FilmLook {
     private final boolean bw;
     private final int sat, grainAmt, gsize, seed, imgW, imgH, glowAmt, rh;
     private final int grainCell, grainGridWidth;
+    private final int[] grainCellX, grainWeightX, grainWeights;
     private final int[] grainTone = new int[256];
     private final int[] satTab = new int[256];
     private final int mrr, mrg, mrb, mgr, mgg, mgb, mbr, mbg, mbb;
@@ -63,6 +64,22 @@ public class FilmLook {
         long cellSize = (4L * this.gsize * 1732 + longSide / 2) / longSide;
         this.grainCell = (int) Math.max(2L, Math.min(12L, cellSize));
         this.grainGridWidth = (imgW + grainCell - 1) / grainCell + 1;
+        if (grainAmt > 0) {
+            grainWeights = new int[grainCell];
+            for (int i = 0; i < grainCell; i++) {
+                grainWeights[i] = smoothWeight(i * 256 / grainCell);
+            }
+            grainCellX = new int[imgW];
+            grainWeightX = new int[imgW];
+            for (int x = 0; x < imgW; x++) {
+                grainCellX[x] = x / grainCell;
+                grainWeightX[x] = grainWeights[x % grainCell];
+            }
+        } else {
+            grainWeights = null;
+            grainCellX = null;
+            grainWeightX = null;
+        }
         for (int i = 0; i < grainTone.length; i++) {
             int shadows = smoothWeight(i * 256 / 48);
             int highlights = smoothWeight((255 - i) * 256 / 48);
@@ -248,14 +265,6 @@ public class FilmLook {
         return (hash(x, y, seed) & 255) + (hash(x + 977, y + 313, seed) & 255) - 255;
     }
 
-    private int clusteredGrain(int x, int y) {
-        int cellX = x / grainCell;
-        int wx = smoothWeight((x % grainCell) * 256 / grainCell);
-        int wy = smoothWeight((y % grainCell) * 256 / grainCell);
-        return lerp(grainLattice0[cellX], grainLattice0[cellX + 1],
-            grainLattice1[cellX], grainLattice1[cellX + 1], wx, wy);
-    }
-
     /**
      * in: inRows rows of w ARGB pixels; the first topRows (0 or 1) are context only.
      * Writes 'rows' processed rows into out. y0 = global y of the first output row.
@@ -275,6 +284,7 @@ public class FilmLook {
         for (int j = 0; j < rows; j++) {
             int ri = j + topRows, gy = y0 + j;
             if (grainAmt > 0) prepareGrainLattice(gy);
+            int grainWeightY = grainAmt > 0 ? grainWeights[gy % grainCell] : 0;
             int hwC = (w + 1) >> 1, hrC = (inRows + 1) >> 1;
             int ca = Math.max(0, Math.min(hrC - 1, (ri - 1) >> 1)), cb2 = Math.max(0, Math.min(hrC - 1, ((ri - 1) >> 1) + 1));
             int cwy = (ri & 1) == 0 ? 192 : 64;
@@ -353,7 +363,9 @@ public class FilmLook {
                 if (grainAmt > 0) {
                     int l = (77 * r + 151 * g + 28 * b) >> 8;
                     int fine = noise(x, gy, seed);
-                    int clustered = clusteredGrain(x, gy);
+                    int cellX = grainCellX[x];
+                    int clustered = lerp(grainLattice0[cellX], grainLattice0[cellX + 1],
+                        grainLattice1[cellX], grainLattice1[cellX + 1], grainWeightX[x], grainWeightY);
                     int nz = (fine * 180 + clustered * 76) >> 8;
                     int scale = grainAmt * grainTone[l];
                     int delta = (nz * scale) >> 16;

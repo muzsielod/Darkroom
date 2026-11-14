@@ -21,7 +21,7 @@ public class JpegMetadataTest {
         writer.finish();
         byte[] jpeg = output.toByteArray();
         String bytes = new String(jpeg, "ISO-8859-1");
-        assertTrue(bytes.contains("Darkroom film=gold200; revision=2;"));
+        assertTrue(bytes.contains("Darkroom film=gold200; name=Gold; revision=2;"));
         assertTrue(bytes.contains("halation=0;"));
         assertTrue(bytes.contains("size=16x16"));
         assertEquals(0xff, jpeg[0] & 255);
