@@ -304,12 +304,14 @@ repository root, replace the NDK path as needed:
 
 ```powershell
 & "C:\Android\Sdk\ndk\16.1.4479499\ndk-build.cmd" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=app\src\main\jni\Android.mk NDK_APPLICATION_MK=app\src\main\jni\Application.mk NDK_LIBS_OUT=app\src\main\jniLibs NDK_OUT=build\camera-ndk
-gradle testDebugUnitTest assembleDebug
+gradle testDebugUnitTest assembleDebug assembleLite
 ```
 
-The APK is at `app/build/outputs/apk/debug/`. GitHub Actions builds the native library
-before running the same Gradle tasks. The native interface uses API 14 headers and is
-loaded only when the camera link is used. Physical camera testing remains necessary.
+The Darkroom APK is at `app/build/outputs/apk/debug/`; the separately installable
+Darkroom Lite APK is at `app/build/outputs/apk/lite/`. Lite uses its own app ID and
+yellow camera icon. GitHub Actions builds the native library before running the same
+Gradle tasks. The native interface uses API 14 headers and is loaded only when the
+camera link is used. Physical camera testing remains necessary.
 
 ## License and attribution
 

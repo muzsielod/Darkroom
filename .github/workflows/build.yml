@@ -21,8 +21,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with: { gradle-version: '7.5.1' }
       - name: Build
-        run: gradle testDebugUnitTest assembleDebug
+        run: gradle testDebugUnitTest assembleDebug assembleLite
       - uses: actions/upload-artifact@v4
         with:
           name: Darkroom-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Darkroom-Lite-debug-apk
+          path: app/build/outputs/apk/lite/*.apk

@@ -5,6 +5,15 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FilmGrainRegressionTest {
+    @Test public void halationLookupMatchesOriginalBlendForEveryChannelPair() {
+        for (int source = 0; source < 256; source++) {
+            for (int glow = 0; glow < 256; glow++) {
+                int expected = 255 - (255 - source) * (255 - glow) / 255;
+                assertEquals(expected, FilmLook.screenBlend(source, glow));
+            }
+        }
+    }
+
     @Test public void matchesOriginalPixelOutputAcrossGrainAndProcessingSettings() {
         int[] widths = { 1, 17, 127, 1025, 2049, 6016, 201 };
         int[] heights = { 19, 33, 65, 41, 21, 17, 37 };

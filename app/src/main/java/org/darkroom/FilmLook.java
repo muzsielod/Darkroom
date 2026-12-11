@@ -15,6 +15,21 @@ package org.darkroom;
  * visible because the JPEG output stores chroma at half resolution anyway.
  */
 public class FilmLook {
+    private static final class ScreenBlend {
+        static final byte[] TABLE = createTable();
+
+        private static byte[] createTable() {
+            byte[] table = new byte[256 * 256];
+            for (int source = 0; source < 256; source++) {
+                for (int glow = 0; glow < 256; glow++) {
+                    table[(source << 8) | glow] =
+                        (byte) (255 - (255 - source) * (255 - glow) / 255);
+                }
+            }
+            return table;
+        }
+    }
+
     private final int[] lutR = new int[256], lutG = new int[256], lutB = new int[256];
     private final boolean bw;
     private final int sat, grainAmt, gsize, seed, imgW, imgH, glowAmt, rh;
@@ -362,9 +377,9 @@ public class FilmLook {
                     int hr = lerp(p00 >> 16 & 255, p01 >> 16 & 255, p10 >> 16 & 255, p11 >> 16 & 255, wx, wy);
                     int hg = lerp(p00 >> 8 & 255, p01 >> 8 & 255, p10 >> 8 & 255, p11 >> 8 & 255, wx, wy);
                     int hb = lerp(p00 & 255, p01 & 255, p10 & 255, p11 & 255, wx, wy);
-                    r = 255 - (255 - r) * (255 - hr) / 255;
-                    g = 255 - (255 - g) * (255 - hg) / 255;
-                    b = 255 - (255 - b) * (255 - hb) / 255;
+                    r = screenBlend(r, hr);
+                    g = screenBlend(g, hg);
+                    b = screenBlend(b, hb);
                 }
 
                 if (grainAmt > 0) {
@@ -410,6 +425,10 @@ public class FilmLook {
     private static int toneWeight(int value) {
         int t = Math.max(0, Math.min(256, value * 256 / 128));
         return t * t * (768 - 2 * t) >> 16;
+    }
+
+    static int screenBlend(int source, int glow) {
+        return ScreenBlend.TABLE[(source << 8) | glow] & 255;
     }
 
     private static int smoothWeight(int value) {
