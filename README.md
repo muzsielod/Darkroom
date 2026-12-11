@@ -160,11 +160,17 @@ The stop is reported on screen and in the Android log; processing diagnostic log
 record it when enabled. Once writes have finished, powering the camera off may reclaim
 process memory before another batch.
 
+On supported Sony firmware, Darkroom requests temporary suppression of camera
+auto-power-off while a watched photo or manual batch is being processed, then requests
+normal power-off behavior again when processing ends. The proprietary broadcast has no
+acknowledgement and may be ignored on other models or firmware; it cannot guarantee the
+camera remains awake. If Darkroom is interrupted, the next app start requests normal
+power behavior again.
+
 The watcher holds a partial CPU wake lock even while idle or minimized. Stop watching
 or exit to release it and conserve battery. Manual development holds a wake lock for
-the batch. The screen may still turn off and camera power management may override it;
-processing through camera power saving is not guaranteed. A longer camera power-save
-timeout can reduce interruptions, but does not guarantee uninterrupted processing.
+the batch. The screen may still turn off, and Sony camera power-management requests
+may be ignored; uninterrupted processing is not guaranteed.
 
 Each development attempt runs in a separate short-lived process. The app waits for
 its result and process exit before starting another photo, so Android can reclaim

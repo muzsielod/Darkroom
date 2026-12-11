@@ -4,6 +4,8 @@
 package org.darkroom;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
@@ -70,10 +72,24 @@ public class ViewerActivity extends Activity {
         findViewById(R.id.viewer_next).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { step(1); }
         });
+        findViewById(R.id.viewer_delete).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { confirmDeleteCurrentPhoto(); }
+        });
         findViewById(R.id.viewer_back).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { finish(); }
         });
-        findViewById(R.id.viewer_back).requestFocus();
+        image.setFocusable(true);
+        image.setFocusableInTouchMode(true);
+        image.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { image.requestFocus(); }
+        });
+        int[] controls = { R.id.viewer_prev, R.id.viewer_next, R.id.viewer_delete, R.id.viewer_back };
+        for (int id : controls) {
+            View control = findViewById(id);
+            control.setFocusable(true);
+            control.setFocusableInTouchMode(true);
+        }
+        image.requestFocus();
         scanPhotos();
     }
 
@@ -91,6 +107,7 @@ public class ViewerActivity extends Activity {
                         photos.addAll(scan.photos);
                         scanWarning = scan.failed ? " Some folders could not be read." : "";
                         if (photos.isEmpty()) {
+                            updateViewerControls();
                             title.setText("Developed photos");
                             status.setText(scan.failed ? "Could not read all photo folders." :
                                 "No developed photos found in DCIM.");
@@ -149,6 +166,7 @@ public class ViewerActivity extends Activity {
     }
 
     private void showPhoto() {
+        updateViewerControls();
         final File file = photos.get(index);
         final int request = ++generation;
         worker.getQueue().clear();
@@ -201,7 +219,7 @@ public class ViewerActivity extends Activity {
                         }
                         displayed = bitmap;
                         image.setImageBitmap(bitmap);
-                        status.setText((message == null ? "Wheel: previous / next. DELETE: back." : message)
+                        status.setText((message == null ? "Wheel: previous / next. Use Delete to remove this developed photo." : message)
                             + scanWarning);
                     }
                 });
@@ -213,6 +231,155 @@ public class ViewerActivity extends Activity {
         int sample = 1;
         while (width / sample > 1280 || height / sample > 1280) sample *= 2;
         return sample;
+    }
+
+    private static final int[] VIEWER_CONTROL_IDS = {
+        R.id.viewer_prev, R.id.viewer_next, R.id.viewer_delete, R.id.viewer_back
+    };
+
+    private boolean hasViewerControlFocus() {
+        for (int id : VIEWER_CONTROL_IDS) {
+            View control = findViewById(id);
+            if (control != null && control.hasFocus()) return true;
+        }
+        return false;
+    }
+
+    private void focusFirstViewerControl() {
+        for (int id : VIEWER_CONTROL_IDS) {
+            View control = findViewById(id);
+            if (control != null && control.isEnabled() && control.getVisibility() == View.VISIBLE) {
+                control.requestFocus();
+                return;
+            }
+        }
+        image.requestFocus();
+    }
+
+    private void moveViewerControlFocus(int direction) {
+        int current = -1;
+        for (int i = 0; i < VIEWER_CONTROL_IDS.length; i++) {
+            View control = findViewById(VIEWER_CONTROL_IDS[i]);
+            if (control != null && control.hasFocus()) { current = i; break; }
+        }
+        if (current < 0) {
+            focusFirstViewerControl();
+            return;
+        }
+        for (int i = current + direction; i >= 0 && i < VIEWER_CONTROL_IDS.length; i += direction) {
+            View candidate = findViewById(VIEWER_CONTROL_IDS[i]);
+            if (candidate != null && candidate.isEnabled() && candidate.getVisibility() == View.VISIBLE) {
+                candidate.requestFocus();
+                return;
+            }
+        }
+    }
+
+    private void updateViewerControls() {
+        boolean hasPhotos = !photos.isEmpty();
+        View previous = findViewById(R.id.viewer_prev);
+        View next = findViewById(R.id.viewer_next);
+        View delete = findViewById(R.id.viewer_delete);
+        if (previous != null) previous.setEnabled(hasPhotos);
+        if (next != null) next.setEnabled(hasPhotos);
+        if (delete != null) delete.setEnabled(hasPhotos);
+        if (!hasPhotos && previous != null && next != null && delete != null
+                && (previous.hasFocus() || next.hasFocus() || delete.hasFocus())) {
+            findViewById(R.id.viewer_back).requestFocus();
+        }
+    }
+
+    private boolean isDevelopedPhoto(File file) {
+        if (file == null || !file.isFile()) return false;
+        String name = file.getName().toLowerCase(Locale.US);
+        return name.startsWith("drk") && Pipeline.hasJpegExtension(name);
+    }
+
+    private void confirmDeleteCurrentPhoto() {
+        if (photos.isEmpty() || index < 0 || index >= photos.size()) return;
+        final File target = photos.get(index);
+        if (!isDevelopedPhoto(target)) {
+            status.setText("Only developed DRK JPEGs can be deleted from this viewer.");
+            return;
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Delete developed photo?")
+            .setMessage("Delete " + target.getName() + "?\n\nThe original camera JPEG is not affected.")
+            .setPositiveButton("Yes", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    deleteDevelopedPhoto(target);
+                }
+            })
+            .setNegativeButton("No", null)
+            .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface d) {
+                View no = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+                if (no != null) {
+                    no.setFocusable(true);
+                    no.setFocusableInTouchMode(true);
+                    no.requestFocus();
+                }
+            }
+        });
+        dialog.show();
+    }
+
+    private void deleteDevelopedPhoto(final File target) {
+        if (!photos.contains(target) || !isDevelopedPhoto(target)) {
+            status.setText("The developed photo is no longer available.");
+            updateViewerControls();
+            return;
+        }
+        status.setText("Deleting " + target.getName() + "...");
+        View delete = findViewById(R.id.viewer_delete);
+        if (delete != null) delete.setEnabled(false);
+        generation++;
+        worker.getQueue().clear();
+        worker.execute(new Runnable() {
+            public void run() {
+                final boolean deleted;
+                try {
+                    deleted = target.delete() || !target.exists();
+                } catch (SecurityException e) {
+                    Log.w("Darkroom", "Cannot delete developed photo " + target, e);
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (!closed) {
+                                if (displayed == null && !photos.isEmpty()) showPhoto();
+                                status.setText("Cannot delete this photo. Check storage permissions.");
+                                updateViewerControls();
+                            }
+                        }
+                    });
+                    return;
+                }
+                if (closed) return;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (closed) return;
+                        if (!deleted) {
+                            if (displayed == null && !photos.isEmpty()) showPhoto();
+                            status.setText("Could not delete " + target.getName() + ".");
+                            updateViewerControls();
+                            return;
+                        }
+                        photos.remove(target);
+                        if (photos.isEmpty()) {
+                            index = 0;
+                            clearImage();
+                            title.setText("Developed photos");
+                            status.setText("No developed photos found in DCIM." + scanWarning);
+                            updateViewerControls();
+                            findViewById(R.id.viewer_back).requestFocus();
+                        } else {
+                            if (index >= photos.size()) index = photos.size() - 1;
+                            showPhoto();
+                        }
+                    }
+                });
+            }
+        });
     }
 
     private static boolean hasEndMarker(File file) throws IOException {
@@ -245,9 +412,29 @@ public class ViewerActivity extends Activity {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) finish();
             return true;
         }
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        boolean initialPress = down && event.getRepeatCount() == 0;
+        if (effectiveKey == KeyEvent.KEYCODE_DPAD_DOWN || effectiveKey == KeyEvent.KEYCODE_PAGE_DOWN) {
+            if (initialPress && !hasViewerControlFocus()) focusFirstViewerControl();
+            return true;
+        }
+        if (effectiveKey == KeyEvent.KEYCODE_DPAD_UP || effectiveKey == KeyEvent.KEYCODE_PAGE_UP) {
+            if (initialPress && hasViewerControlFocus()) image.requestFocus();
+            return true;
+        }
+        if (CameraKeys.isSelect(effectiveKey)) {
+            if (initialPress) {
+                View focused = getCurrentFocus();
+                if (focused != null && focused.isEnabled()) focused.performClick();
+            }
+            return true;
+        }
         int direction = CameraKeys.direction(effectiveKey);
         if (direction != 0) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) step(direction);
+            if (initialPress) {
+                if (hasViewerControlFocus()) moveViewerControlFocus(direction);
+                else step(direction);
+            }
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -257,7 +444,9 @@ public class ViewerActivity extends Activity {
         if (event.getAction() == MotionEvent.ACTION_MOVE) {
             float delta = Math.abs(event.getY()) > Math.abs(event.getX()) ? event.getY() : event.getX();
             if (Math.abs(delta) > 0.2f) {
-                step(delta > 0 ? 1 : -1);
+                int direction = delta > 0 ? 1 : -1;
+                if (hasViewerControlFocus()) moveViewerControlFocus(direction);
+                else step(direction);
                 return true;
             }
         }
